@@ -310,7 +310,7 @@ async function main() {
   assert.match(appSource, /requestCurriculumLeave\(\(\) => \{\s*schoolStore\?\.prepareInternalNavigation\?\.\(\);/);
   assert.match(appSource, /schoolStore\?\.prepareInternalNavigation\?\.\(\);\s*window\.CourseChatbot\?\.prepareInternalNavigation\?\.\(\);\s*location\.assign/);
   assert.match(appSource, /requestCurriculumLeave\(closeCurriculumPreview\)/);
-  assert.match(appSource, /@ssabrojs\/hwpxjs@0\.4\.0\/dist\/browser\/hwpxjs\.browser\.mjs/);
+  assert.match(appSource, /vendor\/hwpxjs-0\.4\.0\.browser\.mjs/);
   assert.match(appSource, /\["xlsx", "xls", "hwp", "hwpx"\]/);
   assert.match(appSource, /if \(pendingAction === "upload"\)[\s\S]*?state\.schoolAuthStep = 3/);
   assert.match(appSource, /OO 고등학교 형식으로 작성해 주세요/);
@@ -409,10 +409,10 @@ async function main() {
   assert.match(sectionHtml, /<dialog class="header-school-menu school-picker-dialog"/);
   assert.match(sectionHtml, /data-school-picker-label>미선택/);
   assert.match(sectionHtml, /data-school-disconnect hidden>연동 해제/);
-  assert.match(sectionHtml, /school-data\.js\?v=20260908-1/);
+  assert.match(sectionHtml, /school-data\.js\?v=20261016-1/);
   assert.match(sectionHtml, /app-data\.js\?v=20260906-1/);
-  assert.match(sectionHtml, /app\.css\?v=20260909-14/);
-  assert.match(sectionHtml, /app\.js\?v=20260910-1/);
+  assert.match(sectionHtml, /app\.css\?v=20261016-3/);
+  assert.match(sectionHtml, /app\.js\?v=20261016-4/);
   assert.match(sectionHtml, /chatbot\.js\?v=20260907-3/);
   assert.match(sectionHtml, /data-nav-href="section\.html\?tab=recommend&amp;v=20260905-3"/);
   assert.doesNotMatch(sectionHtml, /DATA IMPORT NOTICE/);
@@ -431,6 +431,20 @@ async function main() {
     '<span class="career-guide-line">∘ 기업 및 산업체</span><span class="career-guide-line is-detail">- 길어서 다음 줄로 넘어가는 세부 진출 분야</span>'
   );
   const state = window.DatabaseApp.getState();
+  const pastedNames = window.DatabaseApp.parsePastedCurriculumCourses('\uFEFF과목명\r\n화법과 언어\t독서와 작문\r\n"미적분Ⅰ"\t미적분 I\r\n\t\r\n기술· 가정');
+  assert.deepEqual(pastedNames, ["화법과 언어", "독서와 작문", "미적분Ⅰ", "미적분 I", "기술· 가정"]);
+  assert.deepEqual(window.DatabaseApp.parsePastedCurriculumCourses('"학교 자율\n탐구";대수,미디어 영어'), ["학교 자율 탐구", "대수", "미디어 영어"]);
+  assert.deepEqual(window.DatabaseApp.parsePastedCurriculumCourses('"지역 ""문화"" 탐구"\t사회(역사/도덕 포함)'), ['지역 "문화" 탐구', "사회(역사/도덕 포함)"]);
+  const pastedReview = window.DatabaseApp.curriculumPasteReviewEntries(
+    ["미적분 I", "미적분Ⅰ", "기술· 가정", "학교자율탐구", ""],
+    [{ key: "미적분1", name: "미적분Ⅰ" }, { key: "기술가정", name: "기술·가정" }],
+    ["기술가정"]
+  );
+  assert.equal(pastedReview[0].name, "미적분Ⅰ", "표기 차이는 DB의 과목명으로 연결해야 합니다.");
+  assert.equal(pastedReview[1].duplicate, true);
+  assert.equal(pastedReview[2].duplicate, true, "기존에 선택한 과목은 다시 추가하지 않습니다.");
+  assert.equal(pastedReview[3].matched, false, "모르는 이름을 임의의 과목으로 연결하지 않습니다.");
+  assert.equal(pastedReview[4].key, "");
   assert.deepEqual(state.simulationSubjects, []);
   assert.deepEqual(state.simulationSelections, {});
   assert.equal(Object.hasOwn(state.settings, "simulationSubjects"), false);
@@ -481,6 +495,12 @@ async function main() {
   });
   assert.deepEqual(result.curricula.map((item) => item.admissionYear), [2026]);
   assert.deepEqual(result.curricula[0].grades.map((grade) => grade.grade), [1, 2, 3]);
+
+  activeWorkbook = JSON.parse(JSON.stringify(workbook));
+  activeWorkbook.Sheets["전학년 편제표"]._matrix[2] = ["", "", "", "", 1, 2, "１", "２", "1", "2"];
+  const numberedSemesters = await window.DatabaseApp.parseCurriculumFile({ name: "2026학년도_입학생.xlsx", arrayBuffer: async () => new ArrayBuffer(0) });
+  assert.deepEqual(numberedSemesters.curricula[0].grades, result.curricula[0].grades, "학기 머리글을 숫자만 적은 표도 병합된 옵션을 동일하게 읽습니다.");
+  activeWorkbook = workbook;
 
   const grade1 = result.curricula[0].grades[0];
   assert.deepEqual(grade1.semesters[0].common, ["공통 과목", "학교 지정 1"]);
@@ -651,7 +671,7 @@ async function main() {
   assert.match(root.innerHTML, /공통·학교 지정과목/);
   assert.match(root.innerHTML, /COMMON · SCHOOL DESIGNATED/);
   assert.match(root.innerHTML, /공통·학교 지정 과목/);
-  assert.match(root.innerHTML, /선택 과목을 추가하세요\./);
+  assert.match(root.innerHTML, /선택 옵션을 만든 뒤, 옵션별로 과목과 선택 수를 정하세요\./);
   assert.doesNotMatch(root.innerHTML, /과목을 이곳에 끌어 놓으세요\./);
   assert.match(root.innerHTML, /data-curriculum-preview-grade/);
   assert.doesNotMatch(root.innerHTML, /표준 양식 다운로드/);
@@ -764,6 +784,13 @@ async function main() {
   assert.match(root.innerHTML, /\.hwp,\.hwpx/);
   assert.doesNotMatch(root.innerHTML, /\smultiple(?:\s|>)/);
   assert.match(root.innerHTML, /data-upload-year-submit hidden disabled>파일 확인<\/button>/);
+  const schoolsBeforeManualStatus = state.schools;
+  state.schools = [{ id: "manual-school", name: state.schoolAuthSchoolName, region: state.schoolAuthRegion, admissionYears: [], curricula: [{ admissionYear: 2025, sourceFormat: "manual", grades: [], courseCount: 3 }] }];
+  window.DatabaseApp.renderAdmin();
+  assert.match(root.innerHTML, /data-upload-year-choice="2025"[^>]*data-upload-year-linked="true"[\s\S]*?data-upload-year-status>업로드 완료/);
+  assert.match(root.innerHTML, /data-edit-uploaded-curriculum="2025"/);
+  assert.match(root.innerHTML, /data-upload-year-choice="2026"[^>]*data-upload-year-linked="false"[\s\S]*?data-upload-year-status>업로드 전/);
+  state.schools = schoolsBeforeManualStatus;
   assert.doesNotMatch(root.innerHTML, /현재 편제표 연동됨|업로드 대상으로 선택됨|선택하기/);
   state.schoolAuthDialogMode = "";
   state.schoolAuthStep = 1;
@@ -810,9 +837,10 @@ async function main() {
   state.schoolUser = { id: "teacher-test" };
   state.accessRole = "teacher";
   window.DatabaseApp.renderAdmin();
-  assert.match(root.innerHTML, /value="pending:0">2026년 입학생 · 현재 작성 중/);
+  assert.match(root.innerHTML, /data-curriculum-copy-option="pending:0"[^>]*data-source-label="2026년 입학생 · 현재 작성 중"/);
+  assert.doesNotMatch(root.innerHTML, /<select[^>]*data-curriculum-copy-source/);
   assert.match(root.innerHTML, /현재 선택한 2025학년도 신입생 편제표 한 건만 등록됩니다/);
-  const curriculumCopySelect = { value: "pending:0", selectedOptions: [{ textContent: "2026년 입학생 · 현재 작성 중" }] };
+  const curriculumCopySelect = { value: "pending:0", dataset: { sourceLabel: "2026년 입학생 · 현재 작성 중" } };
   const curriculumCopyTools = { querySelector() { return curriculumCopySelect; } };
   const curriculumCopyButton = {
     dataset: { curriculumIndex: "1" },

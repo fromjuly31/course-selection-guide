@@ -135,6 +135,13 @@ async function main() {
   const initialized = await store.init();
   assert.equal(initialized.schools.length, 1, "등록 편제표가 없는 학교는 연동 목록에서 숨겨야 합니다.");
   assert.equal(initialized.schools[0].name, "원주여자고등학교");
+  const initialRow = storedRow;
+  storedRow = { ...storedRow, admission_year: 2026, data: { admissionYear: 2026, sourceFormat: "manual", courseCount: 2 } };
+  const refreshed = await store.refreshSchools();
+  assert.equal(refreshed.schools[0].admissionYears.join(","), "2026", "다른 화면에서 직접 등록한 편제표도 최신 저장 목록으로 갱신해야 합니다.");
+  assert.equal(storedRow.data.sourceFormat, "manual", "등록 상태 조회는 저장된 편제표를 변경하지 않습니다.");
+  storedRow = initialRow;
+  await store.refreshSchools();
   const latest = {
     version: 8,
     sourceFormat: "manual",

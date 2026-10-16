@@ -21,3 +21,12 @@ test("section.html uses only the integrity-protected local SheetJS build", () =>
   assert.ok(html.includes(`src="vendor/xlsx.full.min.js?v=0.20.3" integrity="${expectedSri}"`));
   assert.ok(!html.includes("cdn.sheetjs.com"));
 });
+
+test("the local Hancom browser bundle matches the pinned upstream release", async () => {
+  const filePath = path.join(projectRoot, "vendor", "hwpxjs-0.4.0.browser.mjs");
+  const digest = crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+  assert.equal(digest, "8e2179f18d34a2ce3efcf5602870bf123869049b35ba17e163de20c2cf6680b3");
+  const parser = await import(require("node:url").pathToFileURL(filePath).href);
+  assert.equal(typeof parser.HwpxReader, "function");
+  assert.equal(typeof parser.hwpToHwpx, "function");
+});

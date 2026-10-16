@@ -192,6 +192,13 @@
     return schools;
   }
 
+  async function refreshSchools() {
+    await init();
+    await loadSchools();
+    if (selectedSchool) selectedSchool = schools.find((school) => school.id === selectedSchool.id) || null;
+    return snapshot();
+  }
+
   async function loadCurriculum(schoolId, admissionYear) {
     curriculum = null;
     const year = Number(admissionYear);
@@ -796,6 +803,7 @@
   window.SchoolStore = {
     init,
     getSnapshot: snapshot,
+    refreshSchools,
     selectSchool,
     selectAdmissionYear,
     selectSchoolAdmissionYear,

@@ -59,12 +59,20 @@
     2: Object.freeze(["공통국어2", "공통수학2", "공통영어2", "한국사2", "통합사회2", "통합과학2", "과학탐구실험2", "체육2"])
   });
   const COURSE_GROUP_ORDER = ["국어", "수학", "영어", "사회(역사/도덕 포함)", "과학", "체육", "예술", "기술·가정", "정보", "제2외국어/한문", "교양"];
-  const COURSE_GROUP_PALETTES = [
-    ["#00796b", "#e4f5f1"], ["#1565c0", "#e8f1fb"], ["#6a1b9a", "#f2eafb"],
-    ["#ef6c00", "#fff0e3"], ["#2e7d32", "#eaf6ea"], ["#c62828", "#fbe9e9"],
-    ["#ad1457", "#fbe8f0"], ["#827717", "#f4f3df"], ["#00838f", "#e3f5f6"],
-    ["#4527a0", "#ece8f8"], ["#5d4037", "#f2ebe8"]
-  ];
+  const COURSE_GROUP_PALETTES = {
+    core: ["#27805d", "#e6f5ed"],
+    inquiry: ["#176a78", "#e2f3f5"],
+    arts: ["#a44f83", "#f8e8f2"],
+    technology: ["#a46b16", "#fbf0dc"],
+    humanities: ["#6956c8", "#eeebff"]
+  };
+  const COURSE_GROUP_THEMES = {
+    "국어": "core", "수학": "core", "영어": "core",
+    "사회(역사/도덕 포함)": "inquiry", "과학": "inquiry",
+    "체육": "arts", "예술": "arts",
+    "기술·가정": "technology", "정보": "technology",
+    "제2외국어/한문": "humanities", "교양": "humanities"
+  };
   const COURSE_GROUP_ICONS = {
     "국어": "book-open", "수학": "calculator", "영어": "globe", "사회(역사/도덕 포함)": "landmark",
     "과학": "flask", "체육": "sports", "예술": "arts", "기술·가정": "tech-home",
@@ -647,8 +655,7 @@
   }
 
   function courseGroupPalette(category) {
-    const groupIndex = COURSE_GROUP_ORDER.indexOf(category);
-    return COURSE_GROUP_PALETTES[(groupIndex < 0 ? 0 : groupIndex) % COURSE_GROUP_PALETTES.length];
+    return COURSE_GROUP_PALETTES[COURSE_GROUP_THEMES[normalizeCourseGroup(category)] || "core"];
   }
 
   function courseVisual(category) {
@@ -902,7 +909,8 @@
 
   function schoolAdmissionYears(school) {
     const allowedYears = state.tab === "admin" ? UPLOAD_ADMISSION_YEARS : SUPPORTED_ADMISSION_YEARS;
-    return [...new Set((Array.isArray(school?.admissionYears) ? school.admissionYears : []).map(Number)
+    const curricula = [...(school?.curricula || []), ...(school?.curriculum ? [school.curriculum] : [])];
+    return [...new Set([...(school?.admissionYears || []), ...curricula.map((curriculum) => curriculum.admissionYear ?? curriculum.admission_year)].map(Number)
       .filter((year) => allowedYears.includes(year)))].sort((a, b) => b - a);
   }
 
@@ -1515,7 +1523,7 @@
     const label = selected.length === 2 ? "선택한 두 학과 비교 시작" : `학과 비교 ${selected.length}/2, 학과 카드에서 ${2 - selected.length}개 더 선택`;
     return `<aside class="comparison-tray ${selected.length ? "has-items" : ""}" aria-label="학과 비교">
       <button class="comparison-launcher" type="button" data-start-comparison aria-label="${label}">
-        <span>${icon("cart")}</span><strong>학과 비교</strong><em>${selected.length}/2</em>
+        <span>${icon("cart")}</span><strong>비교</strong><em>${selected.length}/2</em>
       </button>
     </aside>`;
   }
@@ -3494,6 +3502,24 @@
       || (first.distance || 0) - (second.distance || 0);
   }
 
+  function fullYearSemesterHeaderRow(source, headerRowIndex) {
+    const gradeHeaders = source.filled[headerRowIndex] || [];
+    return [headerRowIndex + 1, headerRowIndex + 2].find((rowIndex) => {
+      const pairs = new Set();
+      let explicitSemester = false;
+      gradeHeaders.forEach((value, column) => {
+        const grade = normalizedKey(value).match(/^([123])학년$/)?.[1];
+        if (!grade) return;
+        const text = normalizedKey(source.filled[rowIndex]?.[column]).normalize("NFKC");
+        const semester = text.match(/^([12])(?:학기)?$/)?.[1];
+        if (semester) pairs.add(`${grade}-${semester}`);
+        if (/^[12]학기$/.test(text)) explicitSemester = true;
+      });
+      // Bare 1/2 labels are semesters only when they form all three grade pairs.
+      return explicitSemester || [1, 2, 3].every((grade) => [1, 2].every((semester) => pairs.has(`${grade}-${semester}`)));
+    }) ?? -1;
+  }
+
   function parseSchoolFullYearCurriculumWorkbook(file, workbook) {
     let source = null;
     workbook.SheetNames.some((sheetName) => {
@@ -3506,8 +3532,7 @@
         return keys.some((key) => ["과목명", "교과목명", "교과목", "과목"].map(normalizedKey).includes(key))
           && keys.some((key) => /^[123]학년$/.test(key));
       });
-      const hasSemesterHeader = headerCandidate >= 0 && matrix.filled.slice(headerCandidate, headerCandidate + 3)
-        .some((row) => row.some((value) => /^[12]학기$/.test(normalizedKey(value))));
+      const hasSemesterHeader = headerCandidate >= 0 && fullYearSemesterHeaderRow(matrix, headerCandidate) >= 0;
       if (!yearTitle || headerCandidate < 0 || !hasSemesterHeader) return false;
       source = { sheetName, title: yearTitle, freshmanTitle, ...matrix };
       return true;
@@ -3531,7 +3556,7 @@
       return keys.some((key) => ["과목명", "교과목명", "교과목", "과목"].map(normalizedKey).includes(key)) && keys.some((key) => /^[123]학년$/.test(key));
     });
     if (headerRowIndex < 0) throw new Error("신입생 편제표에서 구분·과목명·학년 머리글을 찾지 못했습니다.");
-    const semesterRowIndex = [headerRowIndex + 1, headerRowIndex + 2].find((rowIndex) => source.filled[rowIndex]?.some((value) => /^[12]학기$/.test(normalizedKey(value)))) ?? -1;
+    const semesterRowIndex = fullYearSemesterHeaderRow(source, headerRowIndex);
     if (semesterRowIndex < 0) throw new Error("신입생 편제표에서 1학기·2학기 머리글을 찾지 못했습니다.");
 
     const headerKeys = source.filled[headerRowIndex].map(normalizedKey);
@@ -3540,7 +3565,7 @@
     const semesterColumns = [];
     for (let column = 0; column < Math.max(source.filled[headerRowIndex].length, source.filled[semesterRowIndex].length); column += 1) {
       const grade = Number(normalizedKey(source.filled[headerRowIndex]?.[column]).match(/^([123])학년$/)?.[1]);
-      const semester = Number(normalizedKey(source.filled[semesterRowIndex]?.[column]).match(/^([12])학기$/)?.[1]);
+      const semester = Number(normalizedKey(source.filled[semesterRowIndex]?.[column]).normalize("NFKC").match(/^([12])(?:학기)?$/)?.[1]);
       if ([1, 2, 3].includes(grade) && [1, 2].includes(semester)) semesterColumns.push({ column, grade, semester });
     }
     const semesterColumnKeys = new Set(semesterColumns.map(({ grade, semester }) => `${grade}-${semester}`));
@@ -3966,7 +3991,7 @@
       });
       rows.push([]);
     });
-    if (expectedAdmissionYear && !rows.flat().some((value) => new RegExp(`${expectedAdmissionYear}학년도`).test(compactText(value)))) {
+    if (expectedAdmissionYear && !rows.flat().some((value) => /20\d{2}\s*학년도/u.test(compactText(value)))) {
       rows.unshift([`${expectedAdmissionYear}학년도 신입생 3개년 교육과정 편제표`]);
       merges.forEach((merge) => {
         merge.s.r += 1;
@@ -3982,9 +4007,16 @@
   }
 
   async function hancomCurriculumWorkbook(file, expectedAdmissionYear = 0) {
+    let hancomParser;
     try {
-      hancomParserModulePromise ||= import("https://cdn.jsdelivr.net/npm/@ssabrojs/hwpxjs@0.4.0/dist/browser/hwpxjs.browser.mjs");
-      const hancomParser = await hancomParserModulePromise;
+      hancomParserModulePromise ||= import("./vendor/hwpxjs-0.4.0.browser.mjs");
+      hancomParser = await hancomParserModulePromise;
+    } catch (error) {
+      hancomParserModulePromise = null;
+      console.error("한글 분석 도구 로드 실패:", error);
+      throw new Error("한글 분석 도구를 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.");
+    }
+    try {
       const originalBuffer = await file.arrayBuffer();
       const extension = String(file.name || "").split(".").pop().toLocaleLowerCase("en");
       let hwpxBuffer = originalBuffer;
@@ -3994,13 +4026,22 @@
           ? converted
           : converted.buffer.slice(converted.byteOffset, converted.byteOffset + converted.byteLength);
       }
-      const reader = new hancomParser.default();
+      const reader = new hancomParser.HwpxReader();
       await reader.loadFromArrayBuffer(hwpxBuffer);
       const html = await reader.extractHtml({ renderImages: false, renderTables: true, renderStyles: false, tableHeaderFirstRow: false });
       return htmlCurriculumWorkbook(html, file.name, expectedAdmissionYear);
     } catch (error) {
       console.error("한글 편제표 분석 실패:", error);
-      throw new Error("한글 파일을 분석하지 못했습니다. 암호·배포용 문서가 아닌 HWP 또는 HWPX 파일인지 확인해 주세요.");
+      if (error instanceof hancomParser.HwpEncryptedError || error instanceof hancomParser.HwpxEncryptedDocumentError) {
+        throw new Error("암호가 설정된 한글 파일입니다. 한글에서 암호를 해제해 저장한 뒤 다시 선택해 주세요.");
+      }
+      if (error instanceof hancomParser.HwpUnsupportedError) {
+        throw new Error("배포용 문서 또는 지원하지 않는 한글 형식입니다. 한글에서 일반 HWPX 문서로 다시 저장해 주세요.");
+      }
+      if (error instanceof hancomParser.HwpInvalidFormatError || error instanceof hancomParser.InvalidHwpxFormatError) {
+        throw new Error("파일 내용이 HWP 또는 HWPX 형식과 맞지 않습니다. 확장자만 바꾸지 말고 한글의 ‘다른 이름으로 저장’으로 다시 저장해 주세요.");
+      }
+      throw new Error("한글 문서의 편제표를 읽지 못했습니다. 한글에서 HWPX 형식으로 다시 저장한 뒤 선택해 주세요.");
     }
   }
 
@@ -4668,6 +4709,108 @@
       || a.name.localeCompare(b.name, "ko"));
   }
 
+  // Excel/Hangul ranges use tabs and line breaks. Spaces inside a course name stay intact.
+  function parsePastedCurriculumCourses(text) {
+    const cells = [];
+    let cell = "";
+    let quoted = false;
+    const source = String(text || "").replace(/^\uFEFF/u, "");
+    const pushCell = () => {
+      const name = compactText(cell);
+      if (name && !/^(?:과목명|교과목명|선택\s*과목명)$/u.test(name)) cells.push(name);
+      cell = "";
+    };
+    for (let index = 0; index < source.length; index += 1) {
+      const character = source[index];
+      if (character === '"' && (quoted || !cell.trim())) {
+        if (quoted && source[index + 1] === '"') { cell += '"'; index += 1; }
+        else quoted = !quoted;
+      } else if (!quoted && /[\t\r\n,;]/u.test(character)) {
+        pushCell();
+      } else cell += character;
+    }
+    pushCell();
+    return cells;
+  }
+
+  function curriculumPasteReviewEntries(names, catalog, selectedKeys = []) {
+    const byKey = new Map(catalog.map((course) => [course.key, course]));
+    const seen = new Set(selectedKeys);
+    return names.map((value) => {
+      const input = compactText(value);
+      const key = curriculumCourseAliasKey(input);
+      const match = byKey.get(key);
+      const duplicate = Boolean(key && seen.has(key));
+      if (key) seen.add(key);
+      return { input, key, name: match?.name || input, matched: Boolean(match), duplicate };
+    });
+  }
+
+  function curriculumPasteRowMarkup(name, index) {
+    return `<div class="curriculum-paste-row" data-curriculum-paste-row="${index}">
+      <label><span>${index + 1}</span><input type="text" value="${escapeHtml(name)}" data-curriculum-paste-name="${index}" aria-label="${index + 1}번째 과목명" list="curriculum-paste-catalog" autocomplete="off"></label>
+      <small data-curriculum-paste-status></small>
+      <button type="button" data-remove-curriculum-paste="${index}" aria-label="${index + 1}번째 과목 삭제">삭제</button>
+    </div>`;
+  }
+
+  function refreshCurriculumPasteReview({ rebuildRows = false } = {}) {
+    const picker = state.curriculumCoursePicker;
+    const dialog = root.querySelector("[data-curriculum-paste-dialog]");
+    if (!picker?.pasteReview || !dialog) return;
+    const entries = curriculumPasteReviewEntries(picker.pasteReview, curriculumCoursePickerCatalog(), picker.selectedKeys);
+    if (rebuildRows) dialog.querySelector(".curriculum-paste-rows").innerHTML = picker.pasteReview.map(curriculumPasteRowMarkup).join("");
+    const allowCustom = picker.lane === "option" || picker.lane === "standalone";
+    let unknownCount = 0;
+    let newCount = 0;
+    entries.forEach((entry, index) => {
+      const row = dialog.querySelector(`[data-curriculum-paste-row="${index}"]`);
+      const status = row.querySelector("[data-curriculum-paste-status]");
+      row.classList.toggle("is-unmatched", Boolean(entry.key && !entry.matched && !entry.duplicate));
+      if (!entry.key) status.textContent = "빈 항목 · 추가하지 않음";
+      else if (entry.duplicate) status.textContent = "이미 선택했거나 중복된 과목 · 한 번만 추가";
+      else {
+        newCount += 1;
+        if (!entry.matched) unknownCount += 1;
+        status.textContent = entry.matched ? `연결됨 · ${entry.name}` : allowCustom ? "DB에 없는 과목 · 기타로 추가" : "DB에서 찾을 수 없음 · 수정하거나 삭제해 주세요";
+      }
+    });
+    const blocked = !allowCustom && unknownCount > 0;
+    dialog.querySelector("[data-curriculum-paste-summary]").textContent = `${entries.length}개 항목 · 새로 선택할 과목 ${newCount}개${unknownCount && allowCustom ? ` (기타 ${unknownCount}개 포함)` : ""}`;
+    const confirmButton = dialog.querySelector("[data-confirm-curriculum-paste]");
+    confirmButton.disabled = blocked || !newCount;
+    confirmButton.textContent = `${newCount}과목 선택에 추가`;
+  }
+
+  function closeCurriculumPasteReview() {
+    const dialog = root.querySelector("[data-curriculum-paste-dialog]");
+    dialog?.close();
+    dialog?.remove();
+    if (state.curriculumCoursePicker) delete state.curriculumCoursePicker.pasteReview;
+    root.querySelector("[data-curriculum-course-picker-search]")?.focus({ preventScroll: true });
+  }
+
+  function openCurriculumPasteReview(names) {
+    const picker = state.curriculumCoursePicker;
+    const overlay = root.querySelector("[data-curriculum-course-picker-overlay]");
+    if (!picker || !overlay) return;
+    clearTimeout(searchTimer);
+    picker.pasteReview = names.length ? names : [""];
+    const dialog = curriculumMarkupElement(`<dialog class="curriculum-paste-dialog" data-curriculum-paste-dialog aria-labelledby="curriculum-paste-title" aria-describedby="curriculum-paste-help">
+      <header><div><small>PASTE & REVIEW</small><h3 id="curriculum-paste-title">붙여넣은 과목 확인</h3></div><button type="button" data-cancel-curriculum-paste aria-label="붙여넣기 닫기">×</button></header>
+      <p id="curriculum-paste-help">과목명을 확인하고 수정·삭제하세요. 빠진 과목은 아래에서 추가할 수 있습니다. 중복 과목은 한 번만 선택됩니다.</p>
+      <p class="curriculum-paste-summary" data-curriculum-paste-summary aria-live="polite"></p>
+      <div class="curriculum-paste-rows"></div>
+      <button type="button" class="curriculum-paste-add" data-add-curriculum-paste>＋ 과목명 추가</button>
+      <datalist id="curriculum-paste-catalog">${curriculumCoursePickerCatalog().map((course) => `<option value="${escapeHtml(course.name)}"></option>`).join("")}</datalist>
+      <footer><button type="button" class="text-action" data-cancel-curriculum-paste>취소</button><button type="button" class="primary-action" data-confirm-curriculum-paste>선택에 추가</button></footer>
+    </dialog>`);
+    overlay.append(dialog);
+    refreshCurriculumPasteReview({ rebuildRows: true });
+    dialog.addEventListener("cancel", (event) => { event.preventDefault(); closeCurriculumPasteReview(); });
+    dialog.showModal();
+  }
+
   function curriculumCoursePickerMarkup() {
     const picker = state.curriculumCoursePicker;
     if (!picker) return "";
@@ -4703,7 +4846,7 @@
     return `<div class="curriculum-course-picker-overlay" data-curriculum-course-picker-overlay>
       <section class="curriculum-course-picker ${customCourseMarkup ? "has-custom-course-entry" : ""}" role="dialog" aria-modal="true" aria-labelledby="curriculum-course-picker-title">
         <header><div><small>MULTI COURSE SELECT</small><h3 id="curriculum-course-picker-title">과목을 한꺼번에 선택하세요</h3><p>${picker.grade}학년 ${picker.semester}학기 · ${escapeHtml(picker.title)}</p></div><button type="button" data-cancel-curriculum-course-picker aria-label="과목 선택 닫기">×</button></header>
-        <label class="curriculum-picker-search"><span>${icon("search")}</span><input type="search" value="${escapeHtml(state.curriculumCoursePickerSearch)}" placeholder="과목명 검색" data-curriculum-course-picker-search></label>
+        <div class="curriculum-picker-search-area"><label class="curriculum-picker-search"><span>${icon("search")}</span><input type="search" value="${escapeHtml(state.curriculumCoursePickerSearch)}" placeholder="과목명 검색 또는 여러 과목 붙여넣기" aria-label="과목명 검색 또는 여러 과목 붙여넣기" aria-describedby="curriculum-paste-hint" data-curriculum-course-picker-search></label><p id="curriculum-paste-hint">엑셀·한글의 과목명 셀을 복사해 검색창에 붙여넣으세요. 확인 후 한꺼번에 선택할 수 있습니다.</p></div>
         <nav class="curriculum-picker-categories" aria-label="교과군 선택">${categories.map((category) => `<button type="button" class="${state.curriculumCoursePickerCategory === category ? "is-selected" : ""}" data-curriculum-course-picker-category="${escapeHtml(category)}">${escapeHtml(category)}</button>`).join("")}</nav>
         <div class="curriculum-picker-results">${categoryMarkup || '<p class="curriculum-picker-empty">조건에 맞는 과목이 없습니다.</p>'}</div>
         ${customCourseMarkup}
@@ -4732,11 +4875,11 @@
     </div>`;
   }
 
-  function curriculumEditorLaneMarkup({ curriculumIndex, grade, semester, lane, optionIndex = "", title, courses, addLabel = "과목 추가", emptyLabel = "과목을 추가하세요." }) {
+  function curriculumEditorLaneMarkup({ curriculumIndex, grade, semester, lane, optionIndex = "", title, pickerTitle, courses, allowAdd = true, addLabel = "과목 추가", emptyLabel = "과목을 추가하세요." }) {
     const attributes = curriculumEditorDataAttributes(curriculumIndex, grade, semester, lane, optionIndex);
     const courseMetadata = pendingCurriculumItems()[curriculumIndex]?.courseMetadata || {};
     return `<section class="curriculum-editor-lane ${lane === "option" ? "is-option" : ""}">
-      <header><div>${title ? `<strong>${escapeHtml(title)}</strong>` : ""}<span>${courses.length}과목</span></div><button class="curriculum-add-course" type="button" data-add-curriculum-course data-curriculum-picker-title="${escapeHtml(title || addLabel)}" ${attributes}>＋ ${escapeHtml(addLabel)}</button></header>
+      <header><div>${title ? `<strong>${escapeHtml(title)}</strong>` : ""}<span>${courses.length}과목</span></div>${allowAdd ? `<button class="curriculum-add-course" type="button" data-add-curriculum-course data-curriculum-picker-title="${escapeHtml(pickerTitle || title || addLabel)}" ${attributes}>＋ ${escapeHtml(addLabel)}</button>` : ""}</header>
       <div class="curriculum-course-dropzone ${courses.length ? "" : "is-empty"}" data-curriculum-course-dropzone ${attributes}>
         ${courses.length ? courses.map((course, courseIndex) => curriculumEditorCourseMarkup(course, courseIndex, attributes, courseMetadata)).join("") : `<p>${escapeHtml(emptyLabel)}</p>`}
       </div>
@@ -4748,10 +4891,10 @@
     return `<article class="curriculum-option-editor">
       <header>
         <label><span>옵션명</span><input type="text" value="${escapeHtml(option.label)}" data-curriculum-option-label ${attributes}></label>
-        <label class="curriculum-choose-field"><span>선택 수</span><span class="curriculum-choose-input"><b>택</b><input type="number" min="1" max="${Math.max(1, option.courses.length)}" value="${option.choose}" inputmode="numeric" data-curriculum-option-choose ${attributes}></span></label>
+        <label class="curriculum-choose-field"><span>선택 수</span><span class="curriculum-choose-input"><b>택</b><input type="number" min="1" step="1" value="${option.choose}" inputmode="numeric" data-curriculum-option-choose ${attributes}></span></label>
         <button type="button" data-remove-curriculum-option ${attributes} aria-label="${escapeHtml(option.label)} 삭제">옵션 삭제</button>
       </header>
-      ${curriculumEditorLaneMarkup({ curriculumIndex, grade, semester, lane: "option", optionIndex, courses: option.courses, addLabel: "선택 과목 추가" })}
+      ${curriculumEditorLaneMarkup({ curriculumIndex, grade, semester, lane: "option", optionIndex, pickerTitle: option.label, courses: option.courses, addLabel: "선택 과목 추가", emptyLabel: "이 옵션에서 선택할 과목을 추가하세요." })}
     </article>`;
   }
 
@@ -4766,16 +4909,15 @@
       addLabel: "공통·학교 지정과목 추가",
       emptyLabel: "공통·학교 지정과목을 추가하세요."
     });
-    const standaloneLane = curriculumEditorLaneMarkup({
+    const standaloneLane = semester.standalone.length ? curriculumEditorLaneMarkup({
       curriculumIndex,
       grade: grade.grade,
       semester: semester.semester,
       lane: "standalone",
-      title: "개별 선택 과목",
+      title: "기존 개별 선택 과목",
       courses: semester.standalone,
-      addLabel: "선택 과목 추가",
-      emptyLabel: "선택 과목을 추가하세요."
-    });
+      allowAdd: false
+    }) : "";
     const optionMarkup = semester.options.map((option, optionIndex) => curriculumOptionEditorMarkup(
       curriculumIndex,
       grade.grade,
@@ -4790,9 +4932,10 @@
         ${commonLane}
       </section>
       <section class="curriculum-elective-section">
-        <header class="curriculum-elective-heading"><div><small>STUDENT ELECTIVES</small><strong>선택 과목</strong></div><span data-curriculum-elective-summary>개별 ${semester.standalone.length}과목 · 옵션 ${semester.options.length}개</span></header>
+        <header class="curriculum-elective-heading"><div><small>STUDENT ELECTIVES</small><strong>선택 과목</strong></div><span data-curriculum-elective-summary>옵션 ${semester.options.length}개${semester.standalone.length ? ` · 기존 개별 ${semester.standalone.length}과목` : ""}</span></header>
+        <p class="curriculum-option-guide">선택 옵션을 만든 뒤, 옵션별로 과목과 선택 수를 정하세요.</p>
         ${standaloneLane}
-        <div class="curriculum-options-editor">${optionMarkup || '<p class="curriculum-no-options">학생 선택 옵션이 없습니다.</p>'}</div>
+        <div class="curriculum-options-editor">${optionMarkup || '<p class="curriculum-no-options">아래 ‘선택 옵션 추가’로 시작하세요.</p>'}</div>
         <button class="curriculum-add-option" type="button" data-add-curriculum-option data-curriculum-index="${curriculumIndex}" data-curriculum-grade="${grade.grade}" data-curriculum-semester="${semester.semester}">＋ 선택 옵션 추가</button>
       </section>
     </article>`;
@@ -4911,7 +5054,7 @@
     const preview = currentOverlay.querySelector(".curriculum-upload-preview");
     const scrollTop = preview?.scrollTop || 0;
     const selectors = pageChanged
-      ? [".curriculum-year-workspace-selector", ".curriculum-region-field", ".curriculum-editor-cohort", ".preview-help"]
+      ? [".curriculum-year-workspace-selector", ".curriculum-current-year-panel", ".curriculum-region-field", ".curriculum-editor-cohort", ".preview-help"]
       : [".curriculum-preview-grade-pages", ".curriculum-grade-editor"];
     selectors.forEach((selector) => {
       const current = currentOverlay.querySelector(selector);
@@ -4963,10 +5106,15 @@
     const linkedSchool = linkedSchoolForCurriculum(activeCurriculum);
     const publishedAdmissionYears = new Set((linkedSchool?.admissionYears || []).map(Number));
     const copySources = curriculumCopySources(curricula, state.curriculumPreviewIndex);
-    const copySourceOptions = copySources.map((source) => `<option value="${escapeHtml(source.value)}">${escapeHtml(source.label)}</option>`).join("");
+    const copySource = copySources[0];
+    const copySourceOptions = copySources.map((source, index) => `<button type="button" class="${index === 0 ? "is-selected" : ""}" data-curriculum-copy-option="${escapeHtml(source.value)}" data-source-label="${escapeHtml(source.label)}" role="option" aria-selected="${index === 0}"><span><strong>${source.admissionYear}학년도 신입생</strong><small>${source.value.startsWith("pending:") ? "현재 작성 중" : "저장됨"}</small></span></button>`).join("");
     const copyTools = `<aside class="curriculum-copy-tools">
       <div><strong>다른 입학년도 편제 불러오기</strong><small>선택한 입학년도의 1·2·3학년 전체 편제를 현재 ${activeCurriculum.admissionYear}년 입학생 편제로 복사합니다.</small></div>
-      <div><select data-curriculum-copy-source aria-label="복사할 입학년도" ${copySources.length && !state.curriculumBusy ? "" : "disabled"}>${copySourceOptions || '<option value="">불러올 다른 입학년도 없음</option>'}</select><button type="button" data-copy-curriculum-year data-curriculum-index="${state.curriculumPreviewIndex}" ${copySources.length && !state.curriculumBusy ? "" : "disabled"}>편제 불러오기</button><button class="curriculum-reset-button" type="button" data-reset-curriculum data-curriculum-index="${state.curriculumPreviewIndex}" ${activeCurriculum.courseCount && !state.curriculumBusy ? "" : "disabled"}>초기화</button></div>
+      <div><div class="curriculum-year-custom-select curriculum-copy-select">
+        <input type="hidden" data-curriculum-copy-source value="${escapeHtml(copySource?.value || "")}" data-source-label="${escapeHtml(copySource?.label || "")}">
+        <button type="button" data-curriculum-copy-toggle aria-label="복사할 입학년도" aria-haspopup="listbox" aria-controls="curriculum-copy-options" aria-expanded="false" ${copySources.length && !state.curriculumBusy ? "" : "disabled"}><span>${copySource ? `<strong>${copySource.admissionYear}학년도 신입생</strong><small>${copySource.value.startsWith("pending:") ? "현재 작성 중" : "저장됨"}</small>` : "불러올 다른 입학년도 없음"}</span>${icon("arrow")}</button>
+        <div class="curriculum-year-options" id="curriculum-copy-options" role="listbox" aria-label="복사할 입학년도" hidden>${copySourceOptions}</div>
+      </div><button type="button" data-copy-curriculum-year data-curriculum-index="${state.curriculumPreviewIndex}" ${copySources.length && !state.curriculumBusy ? "" : "disabled"}>편제 불러오기</button><button class="curriculum-reset-button" type="button" data-reset-curriculum data-curriculum-index="${state.curriculumPreviewIndex}" ${activeCurriculum.courseCount && !state.curriculumBusy ? "" : "disabled"}>초기화</button></div>
     </aside>`;
     const canPublish = Boolean(state.schoolUser && state.accessRole);
     const isAdminEdit = activeCurriculum?.sourceFormat === "admin-edit" || pending?.sourceFormat === "admin-edit";
@@ -5190,11 +5338,14 @@
     const teacherUploadStep = !isAdmin && state.schoolAuthStep === 3;
     const actionLabel = state.pendingCurriculumAction === "manual" ? "직접 등록" : "신입생 편제표 업로드";
     const authSchoolName = completeSchoolName(state.schoolAuthSchoolName);
-    const existingUploadSchool = state.schools.find((school) => (
+    const existingUploadSchool = [...state.schools, state.selectedSchool].filter(Boolean).find((school) => (
       normalizedKey(school.name) === normalizedKey(authSchoolName)
       && (!state.schoolAuthRegion || school.region === state.schoolAuthRegion)
     ));
-    const linkedUploadYears = new Set((existingUploadSchool?.admissionYears || []).map(Number));
+    const linkedUploadYears = new Set(schoolAdmissionYears(existingUploadSchool));
+    if (existingUploadSchool?.id === state.selectedSchool?.id && state.curriculum) {
+      linkedUploadYears.add(Number(state.curriculum.admissionYear ?? state.curriculum.admission_year));
+    }
     const uploadDraftDate = state.uploadCurriculumDraft?.updatedAt ? new Date(state.uploadCurriculumDraft.updatedAt) : null;
     const uploadDraftStatus = uploadDraftDate && !Number.isNaN(uploadDraftDate.getTime())
       ? `마지막 저장 ${uploadDraftDate.toLocaleString("ko-KR")}`
@@ -6717,7 +6868,7 @@
     if (editUploadedCurriculumButton) {
       const admissionYear = Number(editUploadedCurriculumButton.dataset.editUploadedCurriculum);
       const schoolName = completeSchoolName(state.schoolAuthSchoolName);
-      const school = state.schools.find((item) => (
+      const school = [...state.schools, state.selectedSchool].filter(Boolean).find((item) => (
         normalizedKey(item.name) === normalizedKey(schoolName)
         && (!state.schoolAuthRegion || item.region === state.schoolAuthRegion)
       ));
@@ -6818,7 +6969,7 @@
     if (event.target.closest("[data-curriculum-year-toggle]")) {
       state.curriculumYearPickerOpen = !state.curriculumYearPickerOpen;
       const toggle = root.querySelector("[data-curriculum-year-toggle]");
-      const options = root.querySelector(".curriculum-year-options");
+      const options = toggle?.parentElement.querySelector(".curriculum-year-options");
       toggle?.setAttribute("aria-expanded", String(state.curriculumYearPickerOpen));
       if (options) options.hidden = !state.curriculumYearPickerOpen;
       return;
@@ -6830,7 +6981,7 @@
       const nextIndex = Number(curriculumYearOption.dataset.curriculumYearOption);
       state.curriculumYearPickerOpen = false;
       const toggle = root.querySelector("[data-curriculum-year-toggle]");
-      const options = root.querySelector(".curriculum-year-options");
+      const options = toggle?.parentElement.querySelector(".curriculum-year-options");
       toggle?.setAttribute("aria-expanded", "false");
       if (options) options.hidden = true;
       if (!Number.isInteger(nextIndex) || !pendingCurriculumItems()[nextIndex] || nextIndex === currentIndex) return;
@@ -6884,6 +7035,33 @@
       return;
     }
 
+    const copyToggle = event.target.closest("[data-curriculum-copy-toggle]");
+    if (copyToggle) {
+      const options = copyToggle.parentElement.querySelector(".curriculum-year-options");
+      options.hidden = !options.hidden;
+      copyToggle.setAttribute("aria-expanded", String(!options.hidden));
+      if (!options.hidden) options.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
+      return;
+    }
+    const copyOption = event.target.closest("[data-curriculum-copy-option]");
+    if (copyOption) {
+      const select = copyOption.closest(".curriculum-copy-select");
+      const input = select.querySelector("[data-curriculum-copy-source]");
+      input.value = copyOption.dataset.curriculumCopyOption;
+      input.dataset.sourceLabel = copyOption.dataset.sourceLabel;
+      const toggle = select.querySelector("[data-curriculum-copy-toggle]");
+      toggle.querySelector("span").innerHTML = copyOption.querySelector("span").innerHTML;
+      select.querySelectorAll("[data-curriculum-copy-option]").forEach((option) => {
+        const selected = option === copyOption;
+        option.classList.toggle("is-selected", selected);
+        option.setAttribute("aria-selected", String(selected));
+      });
+      select.querySelector(".curriculum-year-options").hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.focus({ preventScroll: true });
+      return;
+    }
+
     const copyCurriculumYearButton = event.target.closest("[data-copy-curriculum-year]");
     if (copyCurriculumYearButton) {
       const targetIndex = Number(copyCurriculumYearButton.dataset.curriculumIndex);
@@ -6895,7 +7073,7 @@
         showToast("불러올 입학년도 편제표를 선택해 주세요.");
         return;
       }
-      const sourceLabel = sourceSelect.selectedOptions?.[0]?.textContent || `${sourceValue}년 입학생`;
+      const sourceLabel = sourceSelect.dataset?.sourceLabel || `${sourceValue}년 입학생`;
       if (targetCurriculum.courseCount && !confirm(`${sourceLabel}의 1·2·3학년 편제로 현재 ${targetCurriculum.admissionYear}년 입학생 편제를 교체할까요?`)) return;
       const originalText = copyCurriculumYearButton.textContent;
       copyCurriculumYearButton.disabled = true;
@@ -6917,7 +7095,7 @@
           throw new Error(`${sourceValue}년 입학생의 저장된 3개년 편제를 찾지 못했습니다.`);
         }
         preparePendingCurriculumForEditing();
-        state.curriculumImportMessage = `${sourceValue}년 입학생의 3개년 편제를 ${targetCurriculum.admissionYear}년 입학생 편제로 복사했습니다.`;
+        state.curriculumImportMessage = `${sourceCurriculum.admissionYear}년 입학생의 3개년 편제를 ${targetCurriculum.admissionYear}년 입학생 편제로 복사했습니다.`;
         refreshCurriculumPreviewSelectionInPlace({ pageChanged: true });
         showToast(state.curriculumImportMessage, 4200);
         requestAnimationFrame(() => root.querySelector(`[data-copy-curriculum-year][data-curriculum-index="${targetIndex}"]`)?.focus({ preventScroll: true }));
@@ -7024,7 +7202,9 @@
         semester: Number(addCurriculumCourse.dataset.curriculumSemester),
         lane: addCurriculumCourse.dataset.curriculumLane,
         optionIndex: addCurriculumCourse.dataset.curriculumOptionIndex || "",
-        title: addCurriculumCourse.dataset.curriculumPickerTitle || "과목 영역",
+        title: addCurriculumCourse.dataset.curriculumLane === "option"
+          ? context.semester.options[Number(addCurriculumCourse.dataset.curriculumOptionIndex)].label
+          : addCurriculumCourse.dataset.curriculumPickerTitle || "과목 영역",
         selectedKeys: courses.map(curriculumCourseAliasKey).filter(Boolean),
         customCourses: [],
         customEntryOpen: false
@@ -7032,6 +7212,40 @@
       state.curriculumCoursePickerSearch = "";
       state.curriculumCoursePickerCategory = "전체";
       openCurriculumCoursePickerInPlace();
+      return;
+    }
+
+    if (event.target.closest("[data-cancel-curriculum-paste]")) {
+      closeCurriculumPasteReview();
+      return;
+    }
+    const pastePicker = state.curriculumCoursePicker;
+    if (event.target.closest("[data-add-curriculum-paste]") && pastePicker?.pasteReview) {
+      pastePicker.pasteReview.push("");
+      refreshCurriculumPasteReview({ rebuildRows: true });
+      root.querySelector(`[data-curriculum-paste-name="${pastePicker.pasteReview.length - 1}"]`)?.focus();
+      return;
+    }
+    const removePastedCourse = event.target.closest("[data-remove-curriculum-paste]");
+    if (removePastedCourse && pastePicker?.pasteReview) {
+      const index = Number(removePastedCourse.dataset.removeCurriculumPaste);
+      pastePicker.pasteReview.splice(index, 1);
+      refreshCurriculumPasteReview({ rebuildRows: true });
+      (root.querySelector(`[data-curriculum-paste-name="${Math.min(index, pastePicker.pasteReview.length - 1)}"]`)
+        || root.querySelector("[data-add-curriculum-paste]"))?.focus();
+      return;
+    }
+    if (event.target.closest("[data-confirm-curriculum-paste]") && pastePicker?.pasteReview) {
+      const entries = curriculumPasteReviewEntries(pastePicker.pasteReview, curriculumCoursePickerCatalog(), pastePicker.selectedKeys)
+        .filter((entry) => entry.key && !entry.duplicate);
+      if (!entries.length || (pastePicker.lane !== "option" && pastePicker.lane !== "standalone" && entries.some((entry) => !entry.matched))) return;
+      pastePicker.selectedKeys = [...new Set([...pastePicker.selectedKeys, ...entries.map((entry) => entry.key)])];
+      pastePicker.customCourses = uniqueCourseNames([...(pastePicker.customCourses || []), ...entries.filter((entry) => !entry.matched).map((entry) => entry.name)]);
+      state.curriculumCoursePickerSearch = "";
+      state.curriculumCoursePickerCategory = "전체";
+      closeCurriculumPasteReview();
+      refreshCurriculumCoursePickerInPlace({ focusSearch: true });
+      showToast(`${entries.length}과목을 선택했습니다. ‘이 영역 선택 완료’를 누르면 반영됩니다.`);
       return;
     }
 
@@ -7055,7 +7269,7 @@
     const curriculumPickerCategory = event.target.closest("[data-curriculum-course-picker-category]");
     if (curriculumPickerCategory && state.curriculumCoursePicker) {
       state.curriculumCoursePickerCategory = curriculumPickerCategory.dataset.curriculumCoursePickerCategory || "전체";
-      root.querySelectorAll("[data-curriculum-picker-category]").forEach((button) => {
+      root.querySelectorAll("[data-curriculum-course-picker-category]").forEach((button) => {
         button.classList.toggle("is-selected", button.dataset.curriculumCoursePickerCategory === state.curriculumCoursePickerCategory);
       });
       refreshCurriculumCoursePickerInPlace({ resultsOnly: true });
@@ -7124,7 +7338,7 @@
       const semesterSummary = semesterEditor.querySelector("[data-curriculum-semester-summary]");
       const electiveSummary = semesterEditor.querySelector("[data-curriculum-elective-summary]");
       if (semesterSummary) semesterSummary.textContent = `공통·학교 지정 ${context.semester.common.length} · 선택 옵션 ${context.semester.options.length}`;
-      if (electiveSummary) electiveSummary.textContent = `개별 ${context.semester.standalone.length}과목 · 옵션 ${context.semester.options.length}개`;
+      if (electiveSummary) electiveSummary.textContent = `옵션 ${context.semester.options.length}개${context.semester.standalone.length ? ` · 기존 개별 ${context.semester.standalone.length}과목` : ""}`;
       requestAnimationFrame(() => {
         optionElement.scrollIntoView({ block: "nearest" });
         const optionInput = optionElement.querySelector("[data-curriculum-option-label]");
@@ -7451,7 +7665,50 @@
     openRecord(Number(card.dataset.recordIndex));
   });
 
+  root.addEventListener("paste", (event) => {
+    if (!event.target.matches("[data-curriculum-course-picker-search]")) return;
+    const text = event.clipboardData?.getData("text/plain") || "";
+    if (!text.trim()) return;
+    event.preventDefault();
+    openCurriculumPasteReview(parsePastedCurriculumCourses(text));
+  });
+
+  root.addEventListener("keydown", (event) => {
+    const select = event.target.closest(".curriculum-copy-select");
+    if (!select) return;
+    const toggle = select.querySelector("[data-curriculum-copy-toggle]");
+    const list = select.querySelector(".curriculum-year-options");
+    const options = [...list.querySelectorAll("[role='option']")];
+    if (event.key === "Escape" && !list.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      list.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.focus();
+    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && options.length) {
+      event.preventDefault();
+      const current = options.indexOf(document.activeElement);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1
+        : (current + (event.key === "ArrowUp" ? -1 : 1) + options.length) % options.length;
+      list.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+      options[next].focus();
+    }
+  });
+
+  root.addEventListener("focusout", (event) => {
+    const select = event.target.closest(".curriculum-copy-select");
+    if (!select || select.contains(event.relatedTarget)) return;
+    select.querySelector(".curriculum-year-options").hidden = true;
+    select.querySelector("[data-curriculum-copy-toggle]").setAttribute("aria-expanded", "false");
+  });
+
   root.addEventListener("input", (event) => {
+    if (event.target.matches("[data-curriculum-paste-name]") && state.curriculumCoursePicker?.pasteReview) {
+      state.curriculumCoursePicker.pasteReview[Number(event.target.dataset.curriculumPasteName)] = event.target.value;
+      refreshCurriculumPasteReview();
+      return;
+    }
     if (event.target.matches("[data-simulation-validation-search]")) {
       state.simulationValidationSearch = event.target.value;
       const results = simulationValidationPickerResults(event.target.value);
@@ -7619,6 +7876,7 @@
         const draft = await schoolStore.loadCurriculumDraft?.(identity);
         state.pendingCurriculumIdentity = identity;
         if (pendingAction === "upload") {
+          if (schoolStore.refreshSchools) syncSchoolState(await schoolStore.refreshSchools());
           resetCurriculumDraftState({ clearIdentity: false });
           state.uploadCurriculumDraft = draft || null;
           state.schoolAuthStep = 3;
@@ -7739,7 +7997,7 @@
         option.label = compactText(event.target.value) || `옵션 ${Number(event.target.dataset.curriculumOptionIndex) + 1}`;
         event.target.value = option.label;
       } else {
-        option.choose = Math.max(1, Math.min(Math.max(1, option.courses.length), Number(event.target.value) || 1));
+        option.choose = Math.max(1, Math.floor(Number(event.target.value) || 1));
         event.target.value = String(option.choose);
       }
       preparePendingCurriculumForEditing();
@@ -8094,6 +8352,7 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (root.querySelector("[data-curriculum-paste-dialog]")?.open) return;
     if (curriculumLeaveDialog?.open || curriculumAlertDialog?.open) return;
     if (state.schoolAuthDialogMode && root.querySelector("[data-school-auth-overlay]")) {
       closeSchoolAuthDialog();
@@ -8243,6 +8502,8 @@
     completeSchoolName,
     sortCurriculumCoursesByGroup,
     courseGroupOrderIndex,
+    parsePastedCurriculumCourses,
+    curriculumPasteReviewEntries,
     copyCurriculumStructure,
     platformPrintDocumentMarkup,
     platformDocumentData,

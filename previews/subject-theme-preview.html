@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14262b">
+  <title>과목 안내 · 카드 색상 시안</title>
+  <style>
+    :root { color-scheme: light; font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; color: #203733; background: #edf2ef; font-synthesis: none; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: radial-gradient(ellipse at 100% 0, #ddebe5 0, transparent 50%), #edf2ef; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #08745b; outline-offset: 4px; }
+    [hidden] { display: none !important; }
+    .icon { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+    .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .topbar { height: 64px; background: #14262b; color: #f5f7f5; }
+    .topbar-inner { width: min(1240px, calc(100% - 64px)); height: 100%; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 14px; font-weight: 750; letter-spacing: -.04em; }
+    .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; color: #72e0bd; border: 1px solid #405452; background: #203437; }
+    .brand-mark .icon { width: 19px; height: 19px; }
+    .preview-badge { padding: 7px 11px; border: 1px solid #405452; border-radius: 999px; color: #cfddd7; font-size: 11px; white-space: nowrap; }
+    main { width: min(1240px, calc(100% - 64px)); min-height: calc(100dvh - 64px); margin: auto; padding: 24px 0 18px; display: flex; flex-direction: column; gap: 16px; }
+    .page-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .eyebrow { margin: 0 0 6px; color: #08745b; font: 700 10px Consolas, monospace; letter-spacing: .15em; }
+    h1 { margin: 0; color: #14262b; font-size: 38px; line-height: 1.1; letter-spacing: -.065em; }
+    .intro { margin: 9px 0 0; color: #657b74; font-size: 12px; line-height: 1.6; word-break: keep-all; }
+    .view-switch { display: flex; padding: 4px; gap: 4px; border: 1px solid #d7e2dc; border-radius: 14px; background: #e5ece7; flex: 0 0 auto; }
+    .view-switch button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: #63746e; font-size: 12px; font-weight: 700; }
+    .view-switch button[aria-pressed="true"] { color: #075442; background: white; box-shadow: 0 2px 6px #2037330c; }
+    .palette-panel { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 12px 15px; border: 1px solid #dbe5df; border-radius: 16px; background: #ffffffa6; }
+    .palette-heading { flex: 0 0 auto; color: #60736a; font-size: 11px; font-weight: 750; }
+    .palette-options { display: flex; flex-wrap: wrap; gap: 7px; }
+    .palette-option { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 5px 9px; border: 1px solid transparent; border-radius: 9px; background: transparent; font-size: 11px; font-weight: 650; white-space: nowrap; }
+    .palette-option i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .palette-option:hover, .palette-option[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 26%, transparent); background: var(--soft); }
+    .reset-button { margin-left: auto; border: 0; padding: 6px 3px; background: transparent; color: #5b7468; font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
+    .grid-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .grid-head h2 { margin: 0; font-size: 14px; font-weight: 750; letter-spacing: -.03em; }
+    .grid-head p { margin: 0; font-size: 11px; color: #73867c; white-space: nowrap; }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .course-card { position: relative; min-width: 0; min-height: 92px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 17px 19px; overflow: hidden; text-align: left; border: 1px solid #2a3b4014; border-radius: 18px; background: linear-gradient(115deg, #fff 40%, var(--soft)); box-shadow: 0 8px 22px #14262b06; transition: border-color 150ms, box-shadow 150ms, transform 150ms; }
+    .course-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); }
+    .course-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 45%, white); box-shadow: 0 10px 24px #14262b0d; }
+    .course-card.is-highlighted { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent); }
+    .card-icon { display: grid; place-items: center; width: 43px; height: 43px; border-radius: 13px; background: var(--soft); color: var(--accent); }
+    .card-icon .icon { width: 22px; height: 22px; }
+    .card-copy { display: block; min-width: 0; }
+    .card-copy small { display: block; color: var(--accent); font-size: 9px; font-weight: 700; letter-spacing: .06em; }
+    .card-copy strong { display: block; margin-top: 4px; font-size: 20px; font-weight: 750; line-height: 1.25; letter-spacing: -.045em; word-break: keep-all; }
+    .card-copy em { font-size: .68em; font-style: normal; font-weight: 600; color: #63766c; letter-spacing: -.025em; }
+    .card-copy > span { display: block; margin-top: 5px; color: #74857c; font-size: 10px; line-height: 1.4; }
+    .card-arrow { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: var(--soft); color: var(--accent); }
+    .card-arrow .icon { width: 13px; height: 13px; }
+    .preview-note { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: auto; padding: 12px 0 0; border-top: 1px solid #d4e0d8; color: #657b70; font-size: 11px; line-height: 1.6; }
+    .preview-note p { margin: 0; }
+    .preview-note strong { color: #355548; font-weight: 750; }
+    .note-label { display: inline-block; padding: 2px 6px; margin-right: 6px; border-radius: 5px; background: #e0ebe3; color: #527060; font-size: 10px; }
+    .swatches { display: flex; gap: 5px; flex: 0 0 auto; }
+    .swatches i { width: 22px; height: 8px; border-radius: 3px; background: var(--accent); }
+    body[data-view="majors"] .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    body[data-view="majors"] .course-card { min-height: 150px; gap: 11px; padding: 16px; }
+    body[data-view="majors"] .card-copy > span { font-size: 11px; line-height: 1.55; }
+    body[data-view="majors"] .card-copy strong { font-size: 20px; }
+    body[data-view="majors"] .palette-panel { padding: 17px 15px; }
+    @media (min-width: 901px) {
+      main { height: calc(100dvh - 64px); min-height: 510px; gap: clamp(9px, 1.8dvh, 18px); padding-top: clamp(12px, 2.5dvh, 26px); }
+      .page-head, .palette-panel, .grid-head, .preview-note { flex: 0 0 auto; }
+      .cards { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.5dvh, 14px); }
+      .course-card { min-height: 0; padding: clamp(10px, 1.8dvh, 20px) 18px; }
+      body[data-view="majors"] .cards { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+      body[data-view="majors"] .course-card { min-height: 0; }
+    }
+    @media (min-width: 901px) and (max-height: 700px) {
+      h1 { font-size: 32px; }
+      .intro { margin-top: 5px; font-size: 11px; }
+      .palette-panel { padding: 7px 12px; gap: 6px; }
+      .palette-option { gap: 5px; padding: 4px 7px; font-size: 10px; }
+      .course-card { gap: 11px; padding: 8px 14px; border-radius: 15px; }
+      .card-icon { width: 35px; height: 35px; border-radius: 11px; }
+      .card-icon .icon { width: 19px; height: 19px; }
+      .card-copy strong { margin-top: 2px; font-size: 18px; }
+      .card-copy > span { margin-top: 3px; }
+      .preview-note { padding-top: 8px; }
+    }
+    @media (min-width: 901px) and (max-height: 650px) {
+      main { gap: 8px; padding: 12px 0; }
+      h1 { font-size: 30px; }
+      .palette-panel { padding: 6px 12px; }
+      .palette-option { min-height: 26px; }
+      .cards { gap: 8px; }
+      .card-copy small { line-height: 1.2; }
+      .card-copy > span { line-height: 1.2; }
+      .preview-note { padding-top: 6px; font-size: 10px; }
+    }
+    @media (max-width: 900px) {
+      .topbar-inner, main { width: calc(100% - 36px); }
+      .page-head { align-items: flex-start; flex-direction: column; gap: 16px; }
+      .view-switch { align-self: flex-end; }
+      .palette-heading { width: 100%; }
+      .cards, body[data-view="majors"] .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .course-card { gap: 10px; padding: 15px; }
+      .card-copy strong { font-size: 18px; }
+      .card-copy em { display: block; margin-top: 3px; font-size: 11px; }
+      body[data-view="majors"] .course-card { min-height: 150px; }
+      .preview-note { align-items: flex-start; }
+    }
+    @media (max-width: 520px) {
+      .topbar { height: 60px; }
+      .brand { gap: 7px; font-size: 11px; }
+      .brand-mark { width: 31px; height: 31px; border-radius: 10px; }
+      .preview-badge { padding: 5px 8px; font-size: 9px; }
+      main { padding-top: 20px; }
+      h1 { font-size: 34px; }
+      .intro { font-size: 11px; }
+      .view-switch { width: 100%; }
+      .view-switch button { flex: 1; padding: 0 8px; font-size: 11px; }
+      .palette-panel { gap: 8px; padding: 12px; }
+      .palette-option { font-size: 10px; padding: 5px 7px; }
+      .palette-options { gap: 4px; }
+      .cards { gap: 9px; }
+      .course-card { grid-template-columns: auto minmax(0, 1fr); min-height: 104px; gap: 8px; padding: 12px; border-radius: 15px; }
+      .card-icon { width: 30px; height: 34px; border-radius: 10px; }
+      .card-icon .icon { width: 17px; height: 17px; }
+      .card-copy strong { font-size: 15px; }
+      .card-copy em { font-size: 9px; }
+      .card-copy small { font-size: 8px; }
+      .card-arrow { display: none; }
+      .preview-note { font-size: 10px; }
+      .swatches { gap: 3px; }
+      .swatches i { width: 12px; }
+      body[data-view="majors"] .course-card { padding: 12px; gap: 8px; }
+      body[data-view="majors"] .card-copy strong { font-size: 16px; }
+      body[data-view="majors"] .card-copy > span { font-size: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .course-card { transition: none; } .course-card:hover { transform: none; } }
+  </style>
+</head>
+<body data-view="subjects">
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="school" viewBox="0 0 24 24">
+    <path d="m3 10 9-6 9 6"/><path d="M5 9v10h14V9"/><path d="M9 19v-5h6v5"/><path d="M8 11h.01M16 11h.01"/>
+  </symbol>
+  <symbol id="book" viewBox="0 0 24 24">
+    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>
+  </symbol>
+  <symbol id="sparkles" viewBox="0 0 24 24">
+    <path d="m12 3-1.15 3.35a3 3 0 0 1-1.9 1.9L5.6 9.4l3.35 1.15a3 3 0 0 1 1.9 1.9L12 15.8l1.15-3.35a3 3 0 0 1 1.9-1.9L18.4 9.4l-3.35-1.15a3 3 0 0 1-1.9-1.9L12 3Z"/><path d="m19 16-.55 1.45L17 18l1.45.55L19 20l.55-1.45L21 18l-1.45-.55L19 16Z"/>
+  </symbol>
+  <symbol id="hand-star" viewBox="0 0 24 24">
+    <path d="M12.3 3.1c.5-.1.9 1.1 1.3 2.2l1.2 3.5 3.8.1c1.3 0 2.1.2 2.2.7.1.5-.8 1.2-1.7 1.9l-3 2.3 1 3.7c.3 1.1.4 2.1 0 2.4-.4.3-1.3-.2-2.3-.8l-3.1-2.1-3.2 2.2c-1 .7-1.8 1.1-2.2.8-.4-.3-.2-1.3.1-2.4l1.1-3.7-3.1-2.2c-1-.7-1.8-1.4-1.7-1.9.2-.5 1.2-.7 2.4-.7l3.8-.1 1.1-3.6c.4-1.2.8-2.2 1.3-2.3Z"/>
+    <path d="M8.7 17.1c1.9-1.4 4.2-2.9 6.8-4.4"/>
+  </symbol>
+  <symbol id="solid-star" viewBox="0 0 24 24">
+    <path d="m12 2.8 2.82 5.71 6.3.92-4.56 4.44 1.08 6.28L12 17.19l-5.64 2.96 1.08-6.28-4.56-4.44 6.3-.92L12 2.8Z" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="route" viewBox="0 0 24 24">
+    <circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h2a2 2 0 0 0 2-2V8a2 2 0 0 1 2-2h2"/>
+  </symbol>
+  <symbol id="checklist" viewBox="0 0 24 24">
+    <rect x="4" y="3" width="16" height="18" rx="2.5"/>
+    <path d="m7 9 1.2 1.2 2-2.2M13.5 9H17M7 15l1.2 1.2 2-2.2M13.5 15H17"/>
+  </symbol>
+  <symbol id="settings" viewBox="0 0 24 24">
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/>
+  </symbol>
+  <symbol id="cart" viewBox="0 0 24 24">
+    <circle cx="9" cy="20" r="1"/><circle cx="19" cy="20" r="1"/><path d="M3 3h2l2.4 11.4A2 2 0 0 0 9.35 16H18a2 2 0 0 0 1.93-1.48L21 8H6"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24">
+    <path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>
+  </symbol>
+  <symbol id="help" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 1 1 5.83 1c0 2-3 2-3 4"/><path d="M12 18h.01"/>
+  </symbol>
+  <symbol id="warning" viewBox="0 0 24 24">
+    <path d="M10.3 3.8 2.2 18a2 2 0 0 0 1.73 3h16.14a2 2 0 0 0 1.73-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+  </symbol>
+  <symbol id="check" viewBox="0 0 24 24">
+    <path d="m5 12 4 4L19 6"/>
+  </symbol>
+  <symbol id="calendar" viewBox="0 0 24 24">
+    <path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 15h.01M12 15h.01M16 15h.01M8 18h.01M12 18h.01"/>
+  </symbol>
+  <symbol id="upload" viewBox="0 0 24 24">
+    <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/>
+  </symbol>
+  <symbol id="home" viewBox="0 0 24 24">
+    <path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/>
+  </symbol>
+  <symbol id="layers" viewBox="0 0 24 24">
+    <path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>
+  </symbol>
+  <symbol id="compass" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>
+  </symbol>
+  <symbol id="file" viewBox="0 0 24 24">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>
+  </symbol>
+  <symbol id="search" viewBox="0 0 24 24">
+    <circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>
+  </symbol>
+  <symbol id="download" viewBox="0 0 24 24">
+    <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
+  </symbol>
+  <symbol id="print" viewBox="0 0 24 24">
+    <path d="M7 8V3h10v5"/><path d="M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/><path d="M17 11h.01"/>
+  </symbol>
+  <symbol id="lock" viewBox="0 0 24 24">
+    <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/>
+  </symbol>
+  <symbol id="message" viewBox="0 0 24 24">
+    <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/><path d="M8 9h8M8 13h5"/>
+  </symbol>
+  <symbol id="mail" viewBox="0 0 24 24">
+    <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>
+  </symbol>
+  <symbol id="send" viewBox="0 0 24 24">
+    <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+  </symbol>
+  <symbol id="close" viewBox="0 0 24 24">
+    <path d="M18 6 6 18M6 6l12 12"/>
+  </symbol>
+  <symbol id="book-open" viewBox="0 0 24 24">
+    <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2Z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z"/>
+  </symbol>
+  <symbol id="calculator" viewBox="0 0 24 24">
+    <rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8v4H8ZM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>
+  </symbol>
+  <symbol id="languages" viewBox="0 0 24 24">
+    <path d="M4 5h9M8.5 3v2M6 9c1.4 2.3 3.2 4 5.5 5M11 9c-1.3 2.4-3.4 4.3-6.5 5.5M14 21l4-10 4 10M15.5 17h5"/>
+  </symbol>
+  <symbol id="landmark" viewBox="0 0 24 24">
+    <path d="m3 9 9-5 9 5M5 10h14M6 10v7M10 10v7M14 10v7M18 10v7M4 17h16M3 21h18"/>
+  </symbol>
+  <symbol id="atom" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="1.5"/><ellipse cx="12" cy="12" rx="9" ry="3.5"/><ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(120 12 12)"/>
+  </symbol>
+  <symbol id="activity" viewBox="0 0 24 24">
+    <path d="M3 12h4l2-6 4 12 2-6h6"/>
+  </symbol>
+  <symbol id="palette" viewBox="0 0 24 24">
+    <path d="M12 3a9 9 0 0 0 0 18h1.5a2 2 0 0 0 0-4H12a1.5 1.5 0 0 1 0-3h3.5A5.5 5.5 0 0 0 21 8.5C21 5.5 17 3 12 3Z"/><path d="M7.5 9h.01M10 6.5h.01M15 6.5h.01M17.5 9.5h.01"/>
+  </symbol>
+  <symbol id="wrench" viewBox="0 0 24 24">
+    <path d="M14.7 6.3a4 4 0 0 0-5-5l2.1 2.1-2.4 2.4-2.1-2.1a4 4 0 0 0 5 5L20 16.4a2.1 2.1 0 0 1-3 3l-7.7-7.7"/>
+  </symbol>
+  <symbol id="code" viewBox="0 0 24 24">
+    <path d="m8 9-4 3 4 3M16 9l4 3-4 3M14 5l-4 14"/>
+  </symbol>
+  <symbol id="globe" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+  </symbol>
+  <symbol id="pen" viewBox="0 0 24 24">
+    <path d="m12 20 7-7 3 3-7 7-4 1 1-4ZM18 14l-8-8 4-4 8 8M3 21c3-1 5-3 6-6"/>
+  </symbol>
+  <symbol id="pencil" viewBox="0 0 24 24">
+    <path d="m16 4 4 4L8 20H4v-4L16 4Z"/><path d="m14 6 4 4"/>
+  </symbol>
+  <symbol id="lightbulb" viewBox="0 0 24 24">
+    <path d="M9 18h6M10 22h4M8.5 15.5A7 7 0 1 1 15.5 15.5c-.9.7-1.5 1.5-1.5 2.5h-4c0-1-.6-1.8-1.5-2.5Z"/>
+  </symbol>
+  <symbol id="film" viewBox="0 0 24 24">
+    <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>
+  </symbol>
+  <symbol id="camera" viewBox="0 0 24 24">
+    <path d="M5 7h3l2-3h4l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/>
+  </symbol>
+  <symbol id="music" viewBox="0 0 24 24">
+    <path d="M9 18V5l10-2v13M9 9l10-2"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>
+  </symbol>
+  <symbol id="theater" viewBox="0 0 24 24">
+    <path d="M4 4h16v7c0 6-3.6 9-8 10-4.4-1-8-4-8-10Z"/><path d="M8 9h.01M16 9h.01M8.5 15c2.2-1.7 4.8-1.7 7 0"/>
+  </symbol>
+  <symbol id="robot" viewBox="0 0 24 24">
+    <rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M9 3h6M8 12h.01M16 12h.01M9 16h6M2 11v5M22 11v5"/>
+  </symbol>
+  <symbol id="database" viewBox="0 0 24 24">
+    <ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>
+  </symbol>
+  <symbol id="planet" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="5"/><path d="M3 16c2.5 2 7.5 1.1 12-1.4S22 9.2 21 7c-.8-1.6-3.7-1.6-7-.3"/>
+  </symbol>
+  <symbol id="flask" viewBox="0 0 24 24">
+    <path d="M9 3h6M10 3v6l-6 10a2 2 0 0 0 1.7 3h12.6a2 2 0 0 0 1.7-3L14 9V3M7 16h10"/>
+  </symbol>
+  <symbol id="leaf" viewBox="0 0 24 24">
+    <path d="M20 4C11 4 5 8 5 14a5 5 0 0 0 5 5c6 0 10-6 10-15Z"/><path d="M4 21c2-5 6-8 12-11"/>
+  </symbol>
+  <symbol id="chart" viewBox="0 0 24 24">
+    <path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7M2 20h20"/>
+  </symbol>
+  <symbol id="shapes" viewBox="0 0 24 24">
+    <circle cx="7" cy="7" r="4"/><rect x="13" y="3" width="8" height="8" rx="1"/><path d="m8 21 4-7 4 7Z"/>
+  </symbol>
+  <symbol id="scale" viewBox="0 0 24 24">
+    <path d="M12 3v18M6 21h12M4 7h16M7 7l-4 7h8L7 7ZM17 7l-4 7h8l-4-7Z"/>
+  </symbol>
+  <symbol id="brain" viewBox="0 0 24 24">
+    <path d="M9.5 4A3.5 3.5 0 0 0 6 7.5v.4A3.5 3.5 0 0 0 4 14a3.5 3.5 0 0 0 5.5 4.9V4ZM14.5 4A3.5 3.5 0 0 1 18 7.5v.4a3.5 3.5 0 0 1 2 6.1 3.5 3.5 0 0 1-5.5 4.9V4ZM7 10h2.5M14.5 10H17"/>
+  </symbol>
+  <symbol id="heart" viewBox="0 0 24 24">
+    <path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"/>
+  </symbol>
+  <symbol id="briefcase" viewBox="0 0 24 24">
+    <rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/>
+  </symbol>
+  <symbol id="graduation" viewBox="0 0 24 24">
+    <path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11.5V16c2.7 2.4 9.3 2.4 12 0v-4.5M22 9v6"/>
+  </symbol>
+  <symbol id="sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+  </symbol>
+  <symbol id="arts" viewBox="0 0 24 24">
+    <path d="M5 17V7l6-2v9"/><circle cx="3" cy="17" r="2"/><circle cx="9" cy="14" r="2"/><path d="m17 3 .7 2.3L20 6l-2.3.7L17 9l-.7-2.3L14 6l2.3-.7L17 3ZM14 20l5-5 2 2-5 5-3 1 1-3Z"/>
+  </symbol>
+  <symbol id="sports" viewBox="0 0 24 24">
+    <path d="M6 8v8M3 10v4M18 8v8M21 10v4M6 12h12"/><path d="M8 6v12M16 6v12"/>
+  </symbol>
+  <symbol id="tech-home" viewBox="0 0 24 24">
+    <path d="m3 11 9-8 9 8M5 10v10h14V10"/><path d="M8 16h3v-5h5M11 16v4M16 8v3M8 16h.01M16 11h.01M11 16h.01"/>
+  </symbol>
+  <symbol id="computer" viewBox="0 0 24 24">
+    <rect x="3" y="3" width="18" height="13" rx="2"/><path d="M8 21h8M12 16v5M7 8l2 2-2 2M12 12h4"/>
+  </symbol>
+  <symbol id="user" viewBox="0 0 24 24">
+    <circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+  </symbol>
+</svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#school"></use></svg></span>선택 과목 안내 플랫폼</div>
+      <span class="preview-badge">카드 디자인 시안</span>
+    </div>
+  </header>
+  <main>
+    <section class="page-head" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow" id="eyebrow">EXPLORE YOUR COURSES</p>
+        <h1 id="page-title">과목 안내</h1>
+        <p class="intro" id="intro">학과 안내의 부드러운 색감으로, 연관 교과군은 같은 색으로.</p>
+      </div>
+      <div class="view-switch" role="group" aria-label="디자인 비교">
+        <button type="button" data-view="subjects" aria-pressed="true">과목 안내 시안</button>
+        <button type="button" data-view="majors" aria-pressed="false">학과 안내 참고</button>
+      </div>
+    </section>
+    <section class="palette-panel" aria-label="교과군별 색상 묶음">
+      <span class="palette-heading" id="palette-heading">5개 색상 묶음</span>
+      <div class="palette-options" id="palette-options" role="group" aria-label="같은 색상 카드 강조"></div>
+      <button class="reset-button" type="button" id="reset-button">강조 해제</button>
+      <span id="reference-description" hidden>현재 학과 안내의 색상을 함께 보며 화면 간 통일감을 확인하세요.</span>
+    </section>
+    <div class="grid-head"><h2 id="grid-heading">교과군을 선택하세요</h2><p id="grid-count">11개 교과군 · 총 290개 과목</p></div>
+    <section class="cards" id="cards" aria-labelledby="grid-heading"></section>
+    <footer class="preview-note">
+      <p id="selection-note" role="status" aria-live="polite"><span class="note-label">DESIGN NOTE</span>색상 묶음이나 카드를 누르면 <strong>같은 색의 교과군</strong>이 함께 강조됩니다.</p>
+      <div class="swatches" id="swatches" aria-hidden="true"></div>
+    </footer>
+  </main>
+  <script>
+    // Standalone preview: these five palette pairs match the existing major guide.
+    const palettes = [
+      { id: 'core', label: '국어 · 수학 · 영어', tone: '초록', accent: '#27805d', soft: '#e6f5ed' },
+      { id: 'inquiry', label: '사회 · 과학', tone: '청록', accent: '#176a78', soft: '#e2f3f5' },
+      { id: 'arts', label: '체육 · 예술', tone: '자주', accent: '#a44f83', soft: '#f8e8f2' },
+      { id: 'technology', label: '기술·가정 · 정보', tone: '황토', accent: '#a46b16', soft: '#fbf0dc' },
+      { id: 'humanities', label: '제2외국어·한문 · 교양', tone: '보라', accent: '#6956c8', soft: '#eeebff' }
+    ];
+    const subjects = [
+      { name: '국어', icon: 'book-open', count: 11, group: 'core' },
+      { name: '수학', icon: 'calculator', count: 20, group: 'core' },
+      { name: '영어', icon: 'globe', count: 23, group: 'core' },
+      { name: '사회', detail: '(역사/도덕 포함)', icon: 'landmark', count: 34, group: 'inquiry' },
+      { name: '과학', icon: 'flask', count: 28, group: 'inquiry' },
+      { name: '체육', icon: 'sports', count: 20, group: 'arts' },
+      { name: '예술', icon: 'arts', count: 57, group: 'arts' },
+      { name: '기술·가정', icon: 'tech-home', count: 7, group: 'technology' },
+      { name: '정보', icon: 'computer', count: 5, group: 'technology' },
+      { name: '제2외국어/한문', icon: 'languages', count: 75, group: 'humanities' },
+      { name: '교양', icon: 'graduation', count: 10, group: 'humanities' }
+    ];
+    const majors = [
+      { name: '인문', icon: 'book-open', count: 19, accent: '#6956c8', soft: '#eeebff', description: '언어·문학·역사·철학을 통해 사람과 문화를 탐구합니다.' },
+      { name: '사회', icon: 'landmark', count: 40, accent: '#2671a5', soft: '#e7f2fa', description: '사회 현상과 제도, 공동체의 변화를 폭넓게 살펴봅니다.' },
+      { name: '자연', icon: 'leaf', count: 21, accent: '#27805d', soft: '#e6f5ed', description: '수학과 기초과학으로 자연의 원리와 생명 현상을 탐구합니다.' },
+      { name: '공학', icon: 'wrench', count: 40, accent: '#176a78', soft: '#e2f3f5', description: '과학 원리를 기술과 설계로 연결해 문제를 해결합니다.' },
+      { name: '의학', icon: 'heart', count: 21, accent: '#b95362', soft: '#fae9ec', description: '생명과 건강을 이해하고 돌봄과 치료의 길을 탐색합니다.' },
+      { name: '교육', icon: 'graduation', count: 20, accent: '#a46b16', soft: '#fbf0dc', description: '배움과 성장을 설계하며 교육 현장의 전문성을 기릅니다.' },
+      { name: '예체능', icon: 'palette', count: 15, accent: '#a44f83', soft: '#f8e8f2', description: '감각과 표현, 신체 활동을 창의적인 결과로 발전시킵니다.' },
+      { name: '기타', icon: 'shapes', count: 20, accent: '#586c76', soft: '#eaf0f2', description: '여러 학문을 융합해 새롭게 등장하는 진로를 탐색합니다.' }
+    ];
+    const icon = name => `<svg class="icon" aria-hidden="true"><use href="#${name}"></use></svg>`;
+    const style = palette => `--accent:${palette.accent};--soft:${palette.soft}`;
+    const cards = document.querySelector('#cards');
+    const note = document.querySelector('#selection-note');
+    const defaultNote = note.innerHTML;
+    let selectedGroup = '';
+    document.querySelector('#palette-options').innerHTML = palettes.map(palette => `<button type="button" class="palette-option" data-group="${palette.id}" style="${style(palette)}" aria-pressed="false"><i aria-hidden="true"></i>${palette.label}</button>`).join('');
+    document.querySelector('#swatches').innerHTML = palettes.map(palette => `<i style="${style(palette)}"></i>`).join('');
+    function highlight(group) {
+      selectedGroup = selectedGroup === group ? '' : group;
+      document.querySelectorAll('[data-group]').forEach(element => {
+        const active = element.dataset.group === selectedGroup;
+        element.classList.toggle('is-highlighted', active);
+        element.setAttribute('aria-pressed', String(active));
+      });
+      const palette = palettes.find(item => item.id === selectedGroup);
+      note.innerHTML = palette ? `<span class="note-label">${palette.tone}</span><strong>${palette.label}</strong>에 같은 색상을 적용합니다. <span>${palette.accent.toUpperCase()}</span>` : defaultNote;
+    }
+    function render(view) {
+      document.body.dataset.view = view;
+      const isSubjects = view === 'subjects';
+      document.querySelectorAll('.view-switch button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
+      document.querySelector('#eyebrow').textContent = isSubjects ? 'EXPLORE YOUR COURSES' : 'DISCOVER YOUR MAJOR';
+      document.querySelector('#page-title').textContent = isSubjects ? '과목 안내' : '학과 안내';
+      document.querySelector('#intro').textContent = isSubjects ? '학과 안내의 부드러운 색감으로, 연관 교과군은 같은 색으로.' : '과목 안내 시안과 나란히 이어지는 기존 학과 안내의 색상입니다.';
+      document.querySelector('#palette-heading').textContent = isSubjects ? '5개 색상 묶음' : '기존 학과 색상';
+      document.querySelector('#palette-options').hidden = !isSubjects;
+      document.querySelector('#reset-button').hidden = !isSubjects;
+      document.querySelector('#reference-description').hidden = isSubjects;
+      document.querySelector('#grid-heading').textContent = isSubjects ? '교과군을 선택하세요' : '전공 분야';
+      document.querySelector('#grid-count').textContent = isSubjects ? '11개 교과군 · 총 290개 과목' : '8개 분야';
+      selectedGroup = '';
+      cards.innerHTML = (isSubjects ? subjects : majors).map(item => {
+        const palette = isSubjects ? palettes.find(p => p.id === item.group) : item;
+        const content = `<span class="card-icon">${icon(item.icon)}</span><span class="card-copy"><small>${isSubjects ? '교과군' : `${item.count} DEPARTMENTS`}</small><strong>${item.name}${item.detail ? ` <em>${item.detail}</em>` : ''}${isSubjects ? '' : ' 분야'}</strong><span>${isSubjects ? `${item.count}개 과목` : item.description}</span></span><span class="card-arrow">${icon('arrow')}</span>`;
+        return isSubjects ? `<button type="button" class="course-card" data-group="${item.group}" style="${style(palette)}" aria-pressed="false" aria-label="${item.name} 색상 묶음 강조">${content}</button>` : `<article class="course-card" style="${style(palette)}">${content}</article>`;
+      }).join('');
+      document.querySelectorAll('.palette-option').forEach(button => { button.classList.remove('is-highlighted'); button.setAttribute('aria-pressed', 'false'); });
+      note.innerHTML = isSubjects ? defaultNote : '<span class="note-label">REFERENCE</span>과목 안내는 이 중 <strong>초록·청록·자주·황토·보라</strong> 5개 색상을 그대로 사용합니다.';
+    }
+    document.querySelector('.view-switch').addEventListener('click', event => {
+      const button = event.target.closest('button[data-view]');
+      if (button) render(button.dataset.view);
+    });
+    document.querySelector('main').addEventListener('click', event => {
+      const button = event.target.closest('button[data-group]');
+      if (button) highlight(button.dataset.group);
+    });
+    document.querySelector('#reset-button').addEventListener('click', () => { selectedGroup = ''; highlight(''); });
+    render('subjects');
+  </script>
+</body>
+</html>
