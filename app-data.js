@@ -12,6 +12,8 @@
   const DEFAULT_DATABASE_URL = "./data/database.json";
   const DEPARTMENT_DATABASE_URL = "./data/departments.json";
   const STATIC_DATA_VERSION = "20260905-3";
+  const DEPARTMENT_DATA_VERSION = "20261122-3";
+  const DEPARTMENT_REMOTE_TIMEOUT = 3500;
   const INDEXED_DB_OPEN_TIMEOUT = 2500;
   const DATA_FETCH_TIMEOUT = 8000;
 
@@ -262,8 +264,28 @@
   }
 
   async function loadDepartmentDatabase({ cacheBust = false } = {}) {
-    const suffix = `?v=${cacheBust ? Date.now() : STATIC_DATA_VERSION}`;
-    const response = await fetchWithTimeout(`${DEPARTMENT_DATABASE_URL}${suffix}`, { cache: cacheBust ? "no-store" : "default" });
+    const config = window.SUPABASE_CONFIG || {};
+    const cache = cacheBust ? "no-store" : "default";
+    if (config.url && config.publishableKey) {
+      try {
+        const baseUrl = config.url.replace(/\/+$/, "");
+        const endpoint = `${baseUrl}/rest/v1/department_catalog_releases?select=data&version=eq.${DEPARTMENT_DATA_VERSION}`;
+        const remote = await fetch(endpoint, {
+          headers: { apikey: config.publishableKey }, cache, signal: AbortSignal.timeout(DEPARTMENT_REMOTE_TIMEOUT)
+        });
+        if (remote.ok) {
+          const [release] = await remote.json();
+          const database = normalizeDepartmentDatabase(release?.data);
+          if (database.fields.length && database.departments.length
+            && database.fields.length === database.meta.fieldCount
+            && database.departments.length === database.meta.departmentCount) return database;
+        }
+      } catch (error) {
+        console.warn("Supabase 학과 DB를 읽지 못해 배포 파일을 읽습니다.", error);
+      }
+    }
+    const suffix = `?v=${cacheBust ? Date.now() : DEPARTMENT_DATA_VERSION}`;
+    const response = await fetchWithTimeout(`${DEPARTMENT_DATABASE_URL}${suffix}`, { cache });
     if (!response.ok) throw new Error(`학과 DB 요청 실패 (HTTP ${response.status})`);
     const database = normalizeDepartmentDatabase(await response.json());
     if (!database.fields.length || !database.departments.length) throw new Error("departments.json에 사용할 학과 데이터가 없습니다.");

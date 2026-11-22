@@ -1,6 +1,6 @@
 # Supabase 학교 편제표 연동
 
-이 폴더의 `schema.sql`은 학교 목록, 관리자·담당 교사 권한, 학교별 편제표와 메인 화면 접속 횟수 카운터를 만듭니다. 공통 과목 설명 DB(`data/database.json`)는 기존처럼 GitHub Pages에서 읽고, 학교별 편제표와 방문 통계만 Supabase에서 읽고 씁니다.
+이 폴더의 `schema.sql`은 학교 목록, 관리자·담당 교사 권한, 학교별 편제표와 메인 화면 접속 횟수 카운터를 만듭니다. 공통 과목 설명 DB(`data/database.json`)는 GitHub Pages에서 읽습니다. 학과·대학별 과목 DB는 Supabase에서 읽으며, 연결에 실패하거나 요청한 버전이 없으면 배포된 `data/departments.json`을 사용합니다.
 
 ## 1. Supabase 프로젝트 준비
 
@@ -35,6 +35,14 @@ window.SUPABASE_CONFIG = {
 ```
 
 `teacherEmail`에는 담당 교사 공용 계정의 이메일을 입력합니다. 화면에는 이 이메일이 표시되지 않고 담당 교사는 비밀번호만 입력합니다. `service_role` 또는 secret key는 브라우저 파일이나 GitHub에 절대로 넣지 않습니다. Publishable key만 사용하며 실제 읽기·쓰기 권한은 `schema.sql`의 RLS 정책이 제한합니다.
+
+### 학과·대학별 과목 DB 갱신
+
+프로젝트에 `install-department-catalog.sql`을 한 번 실행하여 공개 읽기 전용 테이블을 설치합니다. 새 데이터를 배포할 때는 `data/departments.json`을 수정하고 `app-data.js`의 `DEPARTMENT_DATA_VERSION`과 두 HTML의 `app-data.js` 버전을 함께 올립니다. 아래 명령으로 생성한 SQL을 SQL Editor에서 실행한 뒤 `matches`가 `true`인지 확인하고 GitHub Pages를 배포합니다. 같은 버전에 다른 데이터가 이미 저장돼 있으면 새 버전으로 진행합니다.
+
+```sh
+node supabase/department-catalog-sql.cjs department-catalog-release.sql
+```
 
 ## TODAY / TOTAL 접속 횟수 설치
 

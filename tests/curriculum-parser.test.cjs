@@ -410,7 +410,7 @@ async function main() {
   assert.match(sectionHtml, /data-school-picker-label>미선택/);
   assert.match(sectionHtml, /data-school-disconnect hidden>연동 해제/);
   assert.match(sectionHtml, /school-data\.js\?v=20261016-1/);
-  assert.match(sectionHtml, /app-data\.js\?v=20260906-1/);
+  assert.match(sectionHtml, /app-data\.js\?v=20261122-3/);
   assert.match(sectionHtml, /app\.css\?v=20261016-3/);
   assert.match(sectionHtml, /app\.js\?v=20261016-4/);
   assert.match(sectionHtml, /chatbot\.js\?v=20260907-3/);
