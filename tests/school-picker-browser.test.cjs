@@ -407,7 +407,7 @@ async function main() {
     assert.equal(uploadNotice.itemCount, 3);
     assert.equal(uploadNotice.listBelowTitle, true);
     assert.equal(uploadNotice.hasLegacyMark, false);
-    assert.equal(uploadNotice.uploadSubtitle, "입학년도별 엑셀·한글 편제표를 등록합니다.");
+    assert.equal(uploadNotice.uploadSubtitle, "입학년도별 엑셀·한글·PDF 편제표를 등록합니다.");
     assert.ok(uploadNotice.uploadIconOffset <= 1);
     assert.ok(uploadNotice.uploadTitleOffset <= 1);
     assert.equal(uploadNotice.uploadSubtitleAlignment, "center");
@@ -564,9 +564,9 @@ async function main() {
         yearButtonCount: yearButtons.length,
         pressedYears: yearButtons.filter((button) => button.getAttribute('aria-pressed') === 'true').map((button) => Number(button.value)),
         visibleSlotYears: [...dialog.querySelectorAll('[data-upload-year-slot]:not([hidden])')].map((slot) => Number(slot.dataset.uploadYearSlot)),
-        choicesSideBySide: yearChoices.length === 2 && Math.abs(yearChoices[1].getBoundingClientRect().top - yearChoices[0].getBoundingClientRect().top) < 2,
+        choicesSideBySide: yearChoices.every((choice) => Math.abs(choice.getBoundingClientRect().top - yearChoices[0].getBoundingClientRect().top) < 2),
         yearStatuses: Object.fromEntries([...dialog.querySelectorAll('[data-upload-year-choice]')].map((choice) => [choice.dataset.uploadYearChoice, choice.querySelector('[data-upload-year-status]').textContent.replace(/\s+/g, ' ').trim()])),
-        acceptsHwp: inputs.every((input) => input.accept.includes('.hwp') && input.accept.includes('.hwpx')),
+        acceptsDocumentFormats: inputs.every((input) => ['.xlsx', '.xls', '.hwp', '.hwpx', '.pdf'].every((format) => input.accept.split(',').includes(format))),
         draftButton: draftButton?.textContent.replace(/\s+/g, ' ').trim() || '',
         draftNotice: dialog.querySelector('.curriculum-upload-draft-resume')?.textContent.replace(/\s+/g, ' ').trim() || '',
         confirmation: dialog.querySelector('[data-upload-year-submit]').textContent.trim(),
@@ -578,15 +578,15 @@ async function main() {
       };
     })()`);
     assert.equal(uploadWorkspace.title, "신입생 편제표 업로드");
-    assert.equal(uploadWorkspace.inputCount, 2);
-    assert.deepEqual(uploadWorkspace.years, [2026, 2025]);
-    assert.equal(uploadWorkspace.yearButtonCount, 2);
+    assert.equal(uploadWorkspace.inputCount, 3);
+    assert.deepEqual(uploadWorkspace.years, [2027, 2026, 2025]);
+    assert.equal(uploadWorkspace.yearButtonCount, 3);
     assert.deepEqual(uploadWorkspace.pressedYears, []);
     assert.deepEqual(uploadWorkspace.visibleSlotYears, []);
     assert.equal(uploadWorkspace.choicesSideBySide, true);
     assert.equal(uploadWorkspace.yearStatuses["2026"], "업로드 완료");
     assert.equal(uploadWorkspace.yearStatuses["2025"], "업로드 전");
-    assert.equal(uploadWorkspace.acceptsHwp, true);
+    assert.equal(uploadWorkspace.acceptsDocumentFormats, true);
     assert.equal(uploadWorkspace.draftButton, "임시저장 불러오기");
     assert.match(uploadWorkspace.draftNotice, /임시저장본이 있습니다/);
     assert.equal(uploadWorkspace.confirmation, "파일 확인");
@@ -684,12 +684,12 @@ async function main() {
     assert.equal(resetButtonUi.hasYearTabs, false);
     assert.equal(resetButtonUi.hasNativeYearSelect, false);
     assert.equal(resetButtonUi.yearSelectLabel, "작업할 신입생 입학년도");
-    assert.equal(resetButtonUi.yearOptionCount, 2);
-    assert.match(resetButtonUi.selectedYearText, /2026학년도 신입생/);
+    assert.equal(resetButtonUi.yearOptionCount, 3);
+    assert.match(resetButtonUi.selectedYearText, /2027학년도 신입생/);
     assert.ok(resetButtonUi.yearToggleWidth <= 560);
-    assert.match(resetButtonUi.currentYearText, /현재 2026학년도 편제표 한 건만 저장합니다/);
+    assert.match(resetButtonUi.currentYearText, /현재 2027학년도 편제표 한 건만 저장합니다/);
     assert.notEqual(resetButtonUi.currentYearBackground, "none");
-    assert.equal(resetButtonUi.cohortYearText, "2026학년도");
+    assert.equal(resetButtonUi.cohortYearText, "2027학년도");
     assert.ok(resetButtonUi.cohortYearFontSize >= 24);
     assert.equal(resetButtonUi.labelsMatch, true);
     assert.equal(resetButtonUi.schoolFieldsBeforeYearPicker, true);

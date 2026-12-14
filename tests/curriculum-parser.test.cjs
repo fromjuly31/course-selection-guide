@@ -311,7 +311,7 @@ async function main() {
   assert.match(appSource, /schoolStore\?\.prepareInternalNavigation\?\.\(\);\s*window\.CourseChatbot\?\.prepareInternalNavigation\?\.\(\);\s*location\.assign/);
   assert.match(appSource, /requestCurriculumLeave\(closeCurriculumPreview\)/);
   assert.match(appSource, /vendor\/hwpxjs-0\.4\.0\.browser\.mjs/);
-  assert.match(appSource, /\["xlsx", "xls", "hwp", "hwpx"\]/);
+  assert.match(appSource, /\["xlsx", "xls", "hwp", "hwpx", "pdf"\]/);
   assert.match(appSource, /if \(pendingAction === "upload"\)[\s\S]*?state\.schoolAuthStep = 3/);
   assert.match(appSource, /OO 고등학교 형식으로 작성해 주세요/);
   assert.match(sectionHtml, /작업 중인 편제표가 저장되지 않았습니다\. 그래도 나가시겠습니까\?/);
@@ -409,10 +409,10 @@ async function main() {
   assert.match(sectionHtml, /<dialog class="header-school-menu school-picker-dialog"/);
   assert.match(sectionHtml, /data-school-picker-label>미선택/);
   assert.match(sectionHtml, /data-school-disconnect hidden>연동 해제/);
-  assert.match(sectionHtml, /school-data\.js\?v=20261016-1/);
+  assert.match(sectionHtml, /school-data\.js\?v=20261214-1/);
   assert.match(sectionHtml, /app-data\.js\?v=20261122-3/);
-  assert.match(sectionHtml, /app\.css\?v=20261016-3/);
-  assert.match(sectionHtml, /app\.js\?v=20261016-4/);
+  assert.match(sectionHtml, /app\.css\?v=20261214-1/);
+  assert.match(sectionHtml, /app\.js\?v=20261214-1/);
   assert.match(sectionHtml, /chatbot\.js\?v=20260907-3/);
   assert.match(sectionHtml, /data-nav-href="section\.html\?tab=recommend&amp;v=20260905-3"/);
   assert.doesNotMatch(sectionHtml, /DATA IMPORT NOTICE/);
@@ -548,18 +548,18 @@ async function main() {
   assert.deepEqual(ambiguousHeaderResult.curricula[0].grades[1].semesters[0].electives, ["미디어 영어"]);
   assert.deepEqual(ambiguousHeaderResult.curricula[0].courseMetadata["화법과언어"], { category: "국어", type: "일반" });
   assert.deepEqual(ambiguousHeaderResult.curricula[0].courseMetadata["대수"], { category: "수학", type: "일반" });
-  const batchFiles = [2026, 2025, 2024].map((year) => ({ name: `${year}학년도 신입생.xlsx` }));
-  const batchImports = [2026, 2025, 2024].map((year) => {
+  const batchFiles = [2027, 2026, 2025].map((year) => ({ name: `${year}학년도 신입생.xlsx` }));
+  const batchImports = [2027, 2026, 2025].map((year) => {
     const parsed = JSON.parse(JSON.stringify(freshmanResult));
     parsed.curricula[0].admissionYear = year;
     parsed.curricula[0].sourceAdmissionYear = year;
     return parsed;
   });
   const batchResult = window.DatabaseApp.combineFreshmanCurriculumImports(batchFiles, batchImports);
-  assert.deepEqual(batchResult.curricula.map((curriculum) => curriculum.admissionYear), [2026, 2025, 2024]);
+  assert.deepEqual(batchResult.curricula.map((curriculum) => curriculum.admissionYear), [2027, 2026, 2025]);
   assert.equal(batchResult.sourceFileNames.length, 3);
   const singleYearResult = window.DatabaseApp.combineFreshmanCurriculumImports([batchFiles[0]], [batchImports[0]]);
-  assert.deepEqual(singleYearResult.curricula.map((curriculum) => curriculum.admissionYear), [2026]);
+  assert.deepEqual(singleYearResult.curricula.map((curriculum) => curriculum.admissionYear), [2027]);
   assert.equal(singleYearResult.sourceFileNames.length, 1);
   assert.equal(
     window.DatabaseApp.localizedAccessError(new Error("Invalid login credentials"), "admin"),
@@ -637,9 +637,9 @@ async function main() {
   state.pendingCurriculum = null;
   window.DatabaseApp.renderAdmin();
   assert.match(root.innerHTML, /curriculum-format-notice[\s\S]*?<header>[\s\S]*?업로드 전 확인하세요\./);
-  assert.match(root.innerHTML, /2025, 2026학년도 신입생 편제표를 업로드 하세요\. \(전학년 편제표 X\)/);
-  assert.match(root.innerHTML, /편제표가 업로드되지 않으면 '직접 등록'으로 등록하세요\./);
-  assert.match(root.innerHTML, /'임시 저장' 및 불러오기 기능을 활용하세요\./);
+  assert.match(root.innerHTML, /2025, 2026, 2027학년도 중 한 입학년도/);
+  assert.match(root.innerHTML, /PDF는 텍스트를 선택할 수 있는 표 문서/);
+  assert.match(root.innerHTML, /미리보기에서 학기별 과목과 선택 수를 확인/);
   assert.doesNotMatch(root.innerHTML, /curriculum-format-notice[\s\S]*?<mark>/);
   assert.match(root.innerHTML, /data-open-connected-school-list/);
   assert.match(root.innerHTML, /3개 학교/);
@@ -678,7 +678,7 @@ async function main() {
   assert.match(root.innerHTML, /curriculum-entry-methods/);
   assert.match(root.innerHTML, /직접 등록/);
   assert.match(root.innerHTML, /신입생 편제표 업로드/);
-  assert.match(root.innerHTML, /2025, 2026학년도 신입생 편제표를 업로드 하세요/);
+  assert.match(root.innerHTML, /2025, 2026, 2027학년도 중 한 입학년도/);
   assert.match(root.innerHTML, /data-create-blank-curriculum><span>[\s\S]*icons\.svg#pencil[\s\S]*<\/span><strong>직접 등록<\/strong><small>/);
   assert.match(root.innerHTML, /data-request-curriculum-upload/);
   assert.match(root.innerHTML, /data-open-admin-login/);
@@ -772,16 +772,17 @@ async function main() {
   window.DatabaseApp.renderAdmin();
   assert.match(root.innerHTML, /data-teacher-upload-form/);
   assert.match(root.innerHTML, /신입생 편제표 업로드/);
-  assert.equal((root.innerHTML.match(/data-auth-curriculum-file/g) || []).length, 2);
+  assert.equal((root.innerHTML.match(/data-auth-curriculum-file/g) || []).length, 3);
+  assert.match(root.innerHTML, /data-upload-admission-year="2027"/);
   assert.match(root.innerHTML, /data-upload-admission-year="2026"/);
   assert.match(root.innerHTML, /data-upload-admission-year="2025"/);
-  assert.equal((root.innerHTML.match(/data-upload-year-select(?:\s|=)/g) || []).length, 2);
+  assert.equal((root.innerHTML.match(/data-upload-year-select(?:\s|=)/g) || []).length, 3);
   assert.equal(state.schoolAuthUploadYear, null);
   assert.match(root.innerHTML, /value="2026" data-upload-year-select[^>]*aria-pressed="false"/);
   assert.match(root.innerHTML, /data-upload-year-slot="2026" hidden/);
   assert.match(root.innerHTML, /data-upload-year-slot="2025" hidden/);
   assert.match(root.innerHTML, /등록할 입학년도를 누르세요/);
-  assert.match(root.innerHTML, /\.hwp,\.hwpx/);
+  assert.match(root.innerHTML, /\.hwp,\.hwpx,\.pdf/);
   assert.doesNotMatch(root.innerHTML, /\smultiple(?:\s|>)/);
   assert.match(root.innerHTML, /data-upload-year-submit hidden disabled>파일 확인<\/button>/);
   const schoolsBeforeManualStatus = state.schools;
@@ -797,8 +798,10 @@ async function main() {
   state.pendingCurriculumAction = "";
 
   const blank = window.DatabaseApp.createBlankCurriculumImport();
-  assert.deepEqual(blank.curricula[0].grades.map((grade) => grade.grade), [1, 2, 3]);
-  assert.deepEqual(blank.curricula[1].grades.map((grade) => grade.grade), [1, 2, 3]);
+  assert.deepEqual(blank.curricula.map((curriculum) => curriculum.admissionYear), [2027, 2026, 2025]);
+  blank.curricula.forEach((curriculum) => assert.deepEqual(curriculum.grades.map((grade) => grade.grade), [1, 2, 3]));
+  // The subsequent editing and draft checks use a workspace from before 2027 was added.
+  blank.curricula = blank.curricula.filter((curriculum) => curriculum.admissionYear !== 2027);
   assert.equal(window.DatabaseApp.schoolNamePrefix("우리고등학교"), "우리");
   assert.equal(window.DatabaseApp.completeSchoolName("우리"), "우리고등학교");
   assert.equal(window.DatabaseApp.completeSchoolName("우리고등학교"), "우리고등학교");

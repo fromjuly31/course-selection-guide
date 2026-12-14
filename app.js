@@ -51,8 +51,9 @@
   const PLATFORM_EXPORT_SAFE_PADDING = 32;
   const PLATFORM_PRINTABLE_WIDTH_MM = 287;
   const PLATFORM_PRINTABLE_HEIGHT_MM = 200;
-  const SUPPORTED_ADMISSION_YEARS = Object.freeze([2026, 2025]);
-  const UPLOAD_ADMISSION_YEARS = Object.freeze([2026, 2025, 2024]);
+  const SUPPORTED_ADMISSION_YEARS = Object.freeze(schoolStore?.admissionYears || [2027, 2026, 2025]);
+  const CURRICULUM_FILE_EXTENSIONS = Object.freeze(["xlsx", "xls", "hwp", "hwpx", "pdf"]);
+  const CURRICULUM_FILE_FORMATS = "엑셀(.xlsx, .xls), 한글(.hwp, .hwpx), PDF(.pdf)";
   const SCHOOL_REGIONS = Object.freeze(Array.isArray(schoolStore?.regions) ? [...schoolStore.regions] : []);
   const FIRST_GRADE_COMMON_BY_SEMESTER = Object.freeze({
     1: Object.freeze(["공통국어1", "공통수학1", "공통영어1", "한국사1", "통합사회1", "통합과학1", "과학탐구실험1", "체육1"]),
@@ -527,7 +528,7 @@
       if (context === "teacher") return "등록 비밀번호를 확인하지 못했습니다. 비밀번호를 다시 확인해 주세요.";
       if (context === "admin") return "관리자 로그인을 확인하지 못했습니다. 이메일, 비밀번호와 관리자 권한을 다시 확인해 주세요.";
       if (context === "school") return "학교 정보를 확인하지 못했습니다. 지역과 학교명을 다시 확인해 주세요.";
-      if (context === "upload") return "업로드 파일을 확인하지 못했습니다. 2025·2026학년도 파일과 파일 형식을 다시 확인해 주세요.";
+      if (context === "upload") return "업로드 파일을 확인하지 못했습니다. 신입생 입학년도와 파일 형식을 다시 확인해 주세요.";
       if (context === "draft") return "임시저장하지 못했습니다. 연결 상태와 등록 권한을 확인해 주세요.";
       return "요청을 처리하지 못했습니다. 입력 내용과 연결 상태를 확인한 뒤 다시 시도해 주세요.";
     }
@@ -630,7 +631,7 @@
     const category = canonicalCourseTypography(value);
     if (category === "제2외국어" || category === "한문" || category === "제2외국어/한문") return "제2외국어/한문";
     if (category === "고시 외 과목") return "기타";
-    return category || "교과군 미분류";
+    return COURSE_GROUP_ORDER.find((group) => normalizedKey(group) === normalizedKey(category)) || category || "교과군 미분류";
   }
 
   function courseTopics(value) {
@@ -908,7 +909,7 @@
   }
 
   function schoolAdmissionYears(school) {
-    const allowedYears = state.tab === "admin" ? UPLOAD_ADMISSION_YEARS : SUPPORTED_ADMISSION_YEARS;
+    const allowedYears = SUPPORTED_ADMISSION_YEARS;
     const curricula = [...(school?.curricula || []), ...(school?.curriculum ? [school.curriculum] : [])];
     return [...new Set([...(school?.admissionYears || []), ...curricula.map((curriculum) => curriculum.admissionYear ?? curriculum.admission_year)].map(Number)
       .filter((year) => allowedYears.includes(year)))].sort((a, b) => b - a);
@@ -2372,7 +2373,9 @@
 
   function currentStudentGrade() {
     const admissionYear = Number(state.selectedAdmissionYear || state.curriculum?.admissionYear);
-    return Math.max(1, Math.min(3, currentAcademicYear() - admissionYear + 1 || 1));
+    return Number.isInteger(admissionYear) && admissionYear > 0
+      ? Math.max(0, Math.min(3, currentAcademicYear() - admissionYear + 1))
+      : 1;
   }
 
   function curriculumOptionKey(grade, option, index) {
@@ -2834,7 +2837,7 @@
 
     const grades = curriculumGrades();
     if (!grades.length) {
-      root.innerHTML = `${renderNotices()}${pageHead("모의 수강신청", "이 입학년도에 앞으로 선택할 학년 편제가 없습니다.", 0, "연동 과목")}<div class="empty-state"><span class="empty-icon">${icon("warning")}</span><h2>미래 학년 편제를 확인해 주세요.</h2><p>관리자가 2026년 입학생은 2·3학년, 2025년 입학생은 3학년 편제를 등록해야 합니다.</p></div>`;
+      root.innerHTML = `${renderNotices()}${pageHead("모의 수강신청", "이 입학년도에 앞으로 선택할 학년 편제가 없습니다.", 0, "연동 과목")}<div class="empty-state"><span class="empty-icon">${icon("warning")}</span><h2>미래 학년 편제를 확인해 주세요.</h2><p>앞으로 수강할 학년의 편제표가 등록되었는지 확인해 주세요.</p></div>`;
       return;
     }
     const progress = curriculumSelectionProgress(grades);
@@ -3022,7 +3025,8 @@
     const selectedRegion = compactText(state.selectedSchool?.region);
     const schoolName = /^.+고등학교$/u.test(selectedSchoolName) ? selectedSchoolName : "";
     const region = SCHOOL_REGIONS.includes(selectedRegion) ? selectedRegion : "";
-    const admissionYear = 2026;
+    const admissionYear = SUPPORTED_ADMISSION_YEARS[0];
+    const admissionYearLabels = SUPPORTED_ADMISSION_YEARS.join("·");
     const curriculumRows = [
       ["학교 편제표 표준 양식", "", "", "", "", ""],
       ["지역", region, "학교명", schoolName, "입학년도", admissionYear],
@@ -3045,7 +3049,7 @@
       ["입력은 '편제표' 시트 한 곳에서만 합니다. 1학년 기본 공통 과목은 수정하지 말고 예술 과목만 별도 행에 추가하세요.", "", "", "", "", ""],
       [],
       ["항목", "작성 방법", "입력 예시"],
-      ["학교 정보", "지역은 목록에서 선택하고, 학교명은 '고등학교'로 끝나는 정식 명칭을 입력합니다. 입학년도는 2026 또는 2025를 선택합니다.", "강원특별자치도 / 우리고등학교 / 2026"],
+      ["학교 정보", `지역은 목록에서 선택하고, 학교명은 '고등학교'로 끝나는 정식 명칭을 입력합니다. 입학년도는 ${admissionYearLabels} 중 하나를 선택합니다.`, `강원특별자치도 / 우리고등학교 / ${admissionYear}`],
       ["학기", "각 학년의 과목을 1학기와 2학기로 나누어 입력합니다.", "2학년 1학기 → 학년 2 / 학기 1"],
       ["1학년 기본 공통", "국어·수학·영어·한국사·통합사회·통합과학·과학탐구실험·체육이 학기별로 미리 입력되어 있습니다. 이 행은 수정하지 않습니다.", "공통국어1, …, 과학탐구실험1, 체육1"],
       ["1학년 예술 추가", "학교에서 지정한 음악·미술 등 예술 과목만 '예술 추가' 행에 쉼표(,)로 입력합니다.", "음악, 미술"],
@@ -3058,7 +3062,7 @@
       ["확인 사항", "선택 수는 해당 옵션의 과목 수보다 클 수 없습니다.", "3개 과목이면 선택 수는 최대 3"],
       [],
       ["작성 예시", "", "", "", "", ""],
-      ["지역", "강원특별자치도", "학교명", "우리고등학교", "입학년도", 2026],
+      ["지역", "강원특별자치도", "학교명", "우리고등학교", "입학년도", admissionYear],
       [],
       ["학년", "학기", "구분", "옵션", "선택 수", "과목명"],
       [1, 1, "공통(기본)", "", "-", FIRST_GRADE_COMMON_BY_SEMESTER[1].join(", ")],
@@ -3180,14 +3184,14 @@
       curriculumSheet.getCell("F2").dataValidation = {
         type: "list",
         allowBlank: false,
-        formulae: ['"2026,2025"'],
+        formulae: [`"${SUPPORTED_ADMISSION_YEARS.join(",")}"`],
         showInputMessage: true,
         promptTitle: "입학년도 선택",
-        prompt: "2026 또는 2025 중에서 입학년도를 선택하세요.",
+        prompt: `${admissionYearLabels} 중에서 입학년도를 선택하세요.`,
         showErrorMessage: true,
         errorStyle: "stop",
         errorTitle: "입학년도 확인",
-        error: "입학년도는 2026 또는 2025만 선택할 수 있습니다."
+        error: `입학년도는 ${admissionYearLabels} 중에서 선택할 수 있습니다.`
       };
 
       styleTitle(curriculumSheet, 1);
@@ -3520,63 +3524,99 @@
     }) ?? -1;
   }
 
+  const FULL_YEAR_COURSE_HEADERS = ["과목명", "교과목명", "교과목", "과목"];
+
+  function fullYearCurriculumHeader(matrix) {
+    for (const [headerRowIndex, row] of matrix.filled.entries()) {
+      const keys = row.map(normalizedKey);
+      if (!keys.some((key) => FULL_YEAR_COURSE_HEADERS.includes(key))) continue;
+      const shortSemesters = keys.flatMap((key, column) => {
+        const match = key.match(/^([123])[-–]([12])$/u);
+        return match ? [{ column, grade: Number(match[1]), semester: Number(match[2]) }] : [];
+      });
+      if (shortSemesters.length === 6) return { headerRowIndex, semesterRowIndex: headerRowIndex, shortSemesters };
+      if (!keys.some((key) => /^[123]학년$/.test(key))) continue;
+      const semesterRowIndex = fullYearSemesterHeaderRow(matrix, headerRowIndex);
+      if (semesterRowIndex >= 0) return { headerRowIndex, semesterRowIndex, shortSemesters: [] };
+    }
+    return null;
+  }
+
+  function compactCurriculumChoiceGroups(source, courseIndex, sectionIndex, semesterColumns, dataStartRow, lastCourseRow) {
+    const groups = [];
+    for (let row = dataStartRow; row <= lastCourseRow; row += 1) {
+      const heading = compactText(source.raw[row]?.[courseIndex]).match(/^([123])\s*[-–]\s*([12])\s*(.+?그룹)$/u);
+      if (!heading) continue;
+      const grade = Number(heading[1]);
+      const semester = Number(heading[2]);
+      const column = semesterColumns.find((entry) => entry.grade === grade && entry.semester === semester).column;
+      const summary = source.raw[row].map(compactText).join(" ");
+      const minimum = Number(summary.match(/최소\s*선택\s*[:：]?\s*(\d+)/u)?.[1]);
+      const maximum = Number(summary.match(/최대\s*선택\s*[:：]?\s*(\d+)/u)?.[1]);
+      const choose = minimum || maximum || parseChoiceCount(summary);
+      if (!choose || (minimum && maximum && minimum !== maximum)) {
+        throw new Error(`${heading[0]}의 선택 수를 한 값으로 확인할 수 없습니다. 원본의 최소·최대 선택 수를 확인해 주세요.`);
+      }
+      const section = normalizedKey(source.filled[row]?.[sectionIndex]);
+      let endRow = row;
+      while (endRow < lastCourseRow
+        && normalizedKey(source.filled[endRow + 1]?.[sectionIndex]) === section
+        && isCoursePlacementValue(source.raw[endRow + 1]?.[column])) {
+        endRow += 1;
+      }
+      const expectedCount = Number(summary.match(/등\s*(\d+)\s*개\s*과목/u)?.[1]);
+      if (endRow === row || (expectedCount && endRow - row !== expectedCount)) {
+        throw new Error(`${heading[0]}의 과목 행이 원본의 선택군 안내와 일치하지 않습니다.`);
+      }
+      groups.push({ column, startRow: row + 1, endRow, choose });
+      row = endRow;
+    }
+    return groups;
+  }
+
   function parseSchoolFullYearCurriculumWorkbook(file, workbook) {
     let source = null;
     workbook.SheetNames.some((sheetName) => {
       const matrix = sheetMatrixWithMergedValues(workbook, sheetName);
-      const topCells = matrix.raw.slice(0, 30).flat().map(compactText).filter(Boolean);
-      const freshmanTitle = topCells.find((value) => /(20\d{2})학년도.*(?:신입생|입학생).*(?:3개년|교육과정).*편(?:제|성)/u.test(value));
-      const yearTitle = freshmanTitle || topCells.find((value) => /(20\d{2})학년도/.test(value));
-      const headerCandidate = matrix.filled.findIndex((row) => {
-        const keys = row.map(normalizedKey);
-        return keys.some((key) => ["과목명", "교과목명", "교과목", "과목"].map(normalizedKey).includes(key))
-          && keys.some((key) => /^[123]학년$/.test(key));
-      });
-      const hasSemesterHeader = headerCandidate >= 0 && fullYearSemesterHeaderRow(matrix, headerCandidate) >= 0;
-      if (!yearTitle || headerCandidate < 0 || !hasSemesterHeader) return false;
-      source = { sheetName, title: yearTitle, freshmanTitle, ...matrix };
+      const header = fullYearCurriculumHeader(matrix);
+      if (!header) return false;
+      const topCells = matrix.raw.slice(0, header.headerRowIndex).flat().map(compactText);
+      const freshmanTitle = [...topCells, sheetName].find((value) => /20\d{2}\s*학년도.*(?:신입생|입학생)/u.test(value));
+      const compactTitle = header.shortSemesters.length && [...topCells, sheetName, file.name]
+        .find((value) => /20\d{2}\s*학년도.*(?:교육과정|편제표|편성표)/u.test(value));
+      source = { sheetName, title: freshmanTitle || compactTitle || topCells.find((value) => /20\d{2}\s*학년도/u.test(value)) || "", freshmanTitle, compactTitle, ...matrix, ...header };
       return true;
     });
     if (!source) return null;
 
-    const titleYear = Number(source.title.match(/(\d{4})학년도/)?.[1]);
     const identity = workbookIdentity(workbook);
-    const schoolLabel = source.raw.slice(0, 30).flat().map(compactText).find((value) => /고등학교/u.test(value)) || "";
-    const schoolName = schoolLabel.match(/([가-힣A-Za-z0-9()·･・]+고등학교)\s*$/u)?.[1] || identity.schoolName;
+    const schoolName = identity.schoolName || compactText(file.name).match(/([가-힣A-Za-z0-9()·･・]+고등학교)/u)?.[1] || "";
     const region = identity.region || fullYearCurriculumRegion(schoolName);
-    const admissionYear = identity.admissionYear
-      || Number(source.freshmanTitle?.match(/(20\d{2})학년도/)?.[1])
-      || Number(compactText(file.name).match(/(20\d{2})학년도.*(?:신입생|입학생)/u)?.[1]);
-    if (!Number.isInteger(titleYear)) throw new Error("신입생 편제표 제목에서 입학년도를 읽지 못했습니다.");
-    if (!source.freshmanTitle && !identity.admissionYear) return null;
-    if (!UPLOAD_ADMISSION_YEARS.includes(admissionYear)) throw new Error(`입학년도는 ${UPLOAD_ADMISSION_YEARS.join("·")}년 신입생 편제표만 등록할 수 있습니다.`);
-
-    const headerRowIndex = source.filled.findIndex((row) => {
-      const keys = row.map(normalizedKey);
-      return keys.some((key) => ["과목명", "교과목명", "교과목", "과목"].map(normalizedKey).includes(key)) && keys.some((key) => /^[123]학년$/.test(key));
-    });
-    if (headerRowIndex < 0) throw new Error("신입생 편제표에서 구분·과목명·학년 머리글을 찾지 못했습니다.");
-    const semesterRowIndex = fullYearSemesterHeaderRow(source, headerRowIndex);
-    if (semesterRowIndex < 0) throw new Error("신입생 편제표에서 1학기·2학기 머리글을 찾지 못했습니다.");
-
-    const headerKeys = source.filled[headerRowIndex].map(normalizedKey);
-    const courseHeaderKeys = ["과목명", "교과목명", "교과목", "과목"].map(normalizedKey);
-    const courseCandidates = headerKeys.map((key, index) => courseHeaderKeys.includes(key) ? index : -1).filter((index) => index >= 0);
-    const semesterColumns = [];
-    for (let column = 0; column < Math.max(source.filled[headerRowIndex].length, source.filled[semesterRowIndex].length); column += 1) {
-      const grade = Number(normalizedKey(source.filled[headerRowIndex]?.[column]).match(/^([123])학년$/)?.[1]);
-      const semester = Number(normalizedKey(source.filled[semesterRowIndex]?.[column]).normalize("NFKC").match(/^([12])(?:학기)?$/)?.[1]);
-      if ([1, 2, 3].includes(grade) && [1, 2].includes(semester)) semesterColumns.push({ column, grade, semester });
+    const titleYear = Number((source.freshmanTitle || source.compactTitle || "").match(/(20\d{2})\s*학년도/u)?.[1]);
+    if (titleYear && identity.admissionYear && titleYear !== identity.admissionYear) {
+      throw new Error("편제표 제목과 입학년도 항목이 서로 다릅니다. 파일의 입학년도를 확인해 주세요.");
     }
+    const admissionYear = identity.admissionYear || titleYear;
+    if (!admissionYear) return null;
+    if (!SUPPORTED_ADMISSION_YEARS.includes(admissionYear)) throw new Error(`입학년도는 ${SUPPORTED_ADMISSION_YEARS.join("·")}년 신입생 편제표만 등록할 수 있습니다.`);
+
+    const { headerRowIndex, semesterRowIndex, shortSemesters } = source;
+    const headerKeys = source.filled[headerRowIndex].map(normalizedKey);
+    const courseCandidates = headerKeys.map((key, index) => FULL_YEAR_COURSE_HEADERS.includes(key) ? index : -1).filter((index) => index >= 0);
+    const semesterColumns = shortSemesters.length ? shortSemesters : headerKeys.flatMap((key, column) => {
+      const grade = Number(key.match(/^([123])학년$/)?.[1]);
+      const semester = Number(normalizedKey(source.filled[semesterRowIndex]?.[column]).normalize("NFKC").match(/^([12])(?:학기)?$/)?.[1]);
+      return grade && semester ? [{ column, grade, semester }] : [];
+    });
     const semesterColumnKeys = new Set(semesterColumns.map(({ grade, semester }) => `${grade}-${semester}`));
-    if ([1, 2, 3].some((grade) => [1, 2].some((semester) => !semesterColumnKeys.has(`${grade}-${semester}`)))) {
+    if (semesterColumnKeys.size !== 6 || semesterColumns.length !== 6) {
       throw new Error("신입생 편제표에서 1·2·3학년의 1·2학기 열을 모두 찾지 못했습니다.");
     }
 
     const dataStartRow = semesterRowIndex + 1;
     const dataEndRow = source.filled.findIndex((row, index) => index >= dataStartRow && row.some((value) => {
       const key = normalizedKey(value);
-      return key.includes(normalizedKey("교과 이수 학점 소계")) || /^교과(?:이수학점)?(?:소계|합계)$/u.test(key);
+      return /^(?:교과(?:이수학점)?(?:소계|합계)|학기별총이수학점|총이수학점|창의적체험활동)$/u.test(key);
     }));
     const lastCourseRow = dataEndRow < 0 ? source.raw.length - 1 : dataEndRow - 1;
     const firstSemesterColumn = Math.min(...semesterColumns.map(({ column }) => column));
@@ -3624,7 +3664,8 @@
         }))
         .sort((first, second) => compareFullYearColumnRole(first, second, "category"))[0]?.index ?? -1;
     }
-    let typeIndex = headerKeys.findIndex((key) => ["과목유형", "과목구분", "선택유형", "유형"].map(normalizedKey).includes(key));
+    let typeIndex = headerKeys.findIndex((key) => ["과목유형", "선택유형", "유형"].includes(key));
+    if (typeIndex < 0 && !shortSemesters.length) typeIndex = headerKeys.indexOf("과목구분");
     if (typeIndex < 0) typeIndex = headerKeys.findIndex((key, index) => key === normalizedKey("과목") && normalizedKey(source.filled[semesterRowIndex]?.[index]) === normalizedKey("구분"));
     if ([courseIndex, categoryIndex].includes(typeIndex)) typeIndex = -1;
     if (typeIndex < 0) {
@@ -3637,7 +3678,7 @@
         }))
         .sort((first, second) => compareFullYearColumnRole(first, second, "type"))[0]?.index ?? -1;
     }
-    let sectionIndex = headerKeys.findIndex((key) => ["구분", "편성구분", "교육과정구분", "이수구분"].map(normalizedKey).includes(key));
+    let sectionIndex = headerKeys.findIndex((key) => ["구분", "편성구분", "교육과정구분", "이수구분", "과목구분"].includes(key));
     if ([courseIndex, categoryIndex, typeIndex].includes(sectionIndex)) sectionIndex = -1;
     if (sectionIndex < 0) {
       sectionIndex = candidateEvidence
@@ -3654,24 +3695,34 @@
       semesters: new Map([1, 2].map((semester) => [semester, { semester, common: [], designated: [], electives: [], options: [], optionGroupKeys: new Set() }]))
     }]));
     const courseMetadata = {};
+    const compactGroups = shortSemesters.length
+      ? compactCurriculumChoiceGroups(source, courseIndex, sectionIndex, semesterColumns, dataStartRow, lastCourseRow)
+      : [];
+    const compactHeadingRows = new Set(compactGroups.map((group) => group.startRow - 1));
+    const placedRows = new Set();
 
     semesterColumns.forEach(({ column, grade, semester }) => {
       const target = gradeData.get(grade).semesters.get(semester);
-      const groups = source.merges.filter((merge) => merge.s.c <= column && merge.e.c >= column && parseChoiceCount(source.raw[merge.s.r]?.[merge.s.c]) > 0)
+      const mergedGroups = source.merges.filter((merge) => merge.s.r >= dataStartRow && merge.e.r <= lastCourseRow
+        && !compactHeadingRows.has(merge.s.r)
+        && merge.s.c <= column && merge.e.c >= column && parseChoiceCount(source.raw[merge.s.r]?.[merge.s.c]) > 0)
         .map((merge) => ({ startRow: merge.s.r, endRow: merge.e.r, choose: parseChoiceCount(source.raw[merge.s.r]?.[merge.s.c]) }));
+      const groups = [...mergedGroups, ...compactGroups.filter((group) => group.column === column)];
       for (let row = dataStartRow; row <= lastCourseRow; row += 1) {
         const choose = parseChoiceCount(source.raw[row]?.[column]);
-        if (!choose || groups.some((group) => row >= group.startRow && row <= group.endRow)) continue;
+        if (!choose || compactHeadingRows.has(row) || groups.some((group) => row >= group.startRow && row <= group.endRow)) continue;
         groups.push({ startRow: row, endRow: row, choose });
       }
       const rowIsInChoiceGroup = (row) => groups.some((group) => row >= group.startRow && row <= group.endRow);
       for (let row = dataStartRow; row <= lastCourseRow; row += 1) {
         const sectionKind = sectionIndex < 0 ? "" : uploadedCurriculumSectionKind(source.filled[row]?.[sectionIndex]);
         const courseName = compactText(source.raw[row]?.[courseIndex]);
-        const isIndividualPlacement = courseName
+        const isIndividualPlacement = courseName && !/소계|합계/u.test(courseName)
           && isCoursePlacementValue(source.raw[row]?.[column])
-          && !rowIsInChoiceGroup(row);
+          && !rowIsInChoiceGroup(row)
+          && !compactGroups.some((group) => row >= group.startRow && row <= group.endRow);
         if (isIndividualPlacement) {
+          placedRows.add(row);
           if (sectionKind === "selection") target.electives.push(courseName);
           else target.common.push(courseName);
           courseMetadata[curriculumCourseAliasKey(courseName)] = uploadedCourseMetadataEntry(
@@ -3688,12 +3739,13 @@
           const row = group.startRow + offset;
           const courseName = compactText(source.raw[row]?.[courseIndex]);
           if (courseName && !/소계|합계/u.test(courseName)) {
+            placedRows.add(row);
             courseMetadata[curriculumCourseAliasKey(courseName)] = uploadedCourseMetadataEntry(
               categoryIndex < 0 ? "" : source.filled[row]?.[categoryIndex],
               typeIndex < 0 ? "" : source.filled[row]?.[typeIndex]
             );
           }
-          return courseName;
+          return /소계|합계/u.test(courseName) ? "" : courseName;
         }));
         if (!courses.length) return;
         if (group.choose > courses.length) throw new Error(`${grade}학년 ${semester}학기 선택군의 택 ${group.choose}보다 읽힌 과목 수(${courses.length})가 적습니다.`);
@@ -3704,6 +3756,16 @@
         target.electives.push(...courses);
       });
     });
+
+    if (source.sheetName === "PDF 편제표") {
+      for (let row = dataStartRow; row <= lastCourseRow; row += 1) {
+        const courseName = compactText(source.raw[row]?.[courseIndex]);
+        const type = uploadedCourseType(source.raw[row]?.[typeIndex]);
+        if (courseName && ["공통", "일반", "진로", "융합", "전문"].includes(type) && !placedRows.has(row)) {
+          throw new Error(`PDF에서 ‘${courseName}’ 과목의 학기 또는 선택군을 확인하지 못했습니다. 표가 유지된 원본 파일을 확인해 주세요.`);
+        }
+      }
+    }
 
     const parsedGrades = [...gradeData.values()].map((grade) => {
       const semesters = [...grade.semesters.values()].map((semester) => ({
@@ -3885,7 +3947,7 @@
       throw new Error("신입생 3개년 편제표에서 1·2·3학년 과목을 모두 찾지 못했습니다.");
     }
     if (!identity.admissionYear) throw new Error("파일 제목이나 상단 정보에서 신입생 입학년도를 찾지 못했습니다.");
-    if (!UPLOAD_ADMISSION_YEARS.includes(identity.admissionYear)) throw new Error(`입학년도는 ${UPLOAD_ADMISSION_YEARS.join("·")}년 신입생 편제표만 등록할 수 있습니다.`);
+    if (!SUPPORTED_ADMISSION_YEARS.includes(identity.admissionYear)) throw new Error(`입학년도는 ${SUPPORTED_ADMISSION_YEARS.join("·")}년 신입생 편제표만 등록할 수 있습니다.`);
     warnings.push("머리글 의미와 셀 병합 패턴으로 유연하게 분석했습니다. 학교 지정 과목과 옵션별 선택 수를 저장 전에 확인해 주세요.");
     const academicYear = currentAcademicYear();
     const uploadedAt = new Date().toISOString();
@@ -3946,7 +4008,79 @@
 
   let hancomParserModulePromise = null;
 
-  function htmlCurriculumWorkbook(html, fileName, expectedAdmissionYear = 0) {
+  function workbookFromCurriculumTable(sheetName, rows, merges) {
+    const sheet = typeof window.XLSX?.utils?.aoa_to_sheet === "function"
+      ? window.XLSX.utils.aoa_to_sheet(rows)
+      : { _matrix: rows };
+    sheet["!merges"] = merges;
+    return { SheetNames: [sheetName], Sheets: { [sheetName]: sheet } };
+  }
+
+  function hwpxCurriculumWorkbook(reader, expectedAdmissionYear) {
+    // HWPX stores addresses and spans in child elements that some HTML exports omit.
+    const parser = new DOMParser();
+    const workbook = { SheetNames: [], Sheets: {} };
+    const sectionPaths = reader.getSectionPathsBySpine() || Object.keys(reader.files)
+      .filter((path) => /^contents\/section\d+\.xml$/iu.test(path))
+      .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    const children = (element, name) => [...element.children].filter((child) => child.localName === name);
+    const elements = (element, name) => [...element.getElementsByTagNameNS("*", name)];
+    const tableAncestor = (element) => {
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (parent.localName === "tbl") return parent;
+      }
+      return null;
+    };
+    const paragraphText = (paragraph) => compactText(elements(paragraph, "t")
+      .filter((text) => tableAncestor(text) === tableAncestor(paragraph))
+      .map((text) => text.textContent).join(""));
+    let titleRows = [];
+    for (const path of sectionPaths) {
+      const document = parser.parseFromString(reader.getTextFile(path) || "", "application/xml");
+      for (const element of elements(document, "*")) {
+        if (tableAncestor(element)) continue;
+        if (element.localName === "p") {
+          const text = paragraphText(element);
+          if (text) titleRows.push([text]);
+          continue;
+        }
+        if (element.localName !== "tbl") continue;
+        const cells = children(element, "tr").flatMap((row) => children(row, "tc"));
+        if (!cells.length || cells.some((cell) => !children(cell, "cellAddr").length)) continue;
+        const rows = titleRows.slice();
+        if (expectedAdmissionYear && !rows.some(([value]) => /20\d{2}\s*학년도/u.test(value))) {
+          rows.unshift([`${expectedAdmissionYear}학년도 신입생 3개년 교육과정 편제표`]);
+        }
+        const offset = rows.length;
+        const merges = [];
+        for (const cell of cells) {
+          const [address] = children(cell, "cellAddr");
+          const [span] = children(cell, "cellSpan");
+          const row = Number(address.getAttribute("rowAddr"));
+          const col = Number(address.getAttribute("colAddr"));
+          const rowSpan = Number(span?.getAttribute("rowSpan") || 1);
+          const colSpan = Number(span?.getAttribute("colSpan") || 1);
+          if (![row, col, rowSpan, colSpan].every(Number.isInteger) || row < 0 || col < 0 || rowSpan < 1 || colSpan < 1
+            || row + rowSpan > 10000 || col + colSpan > 200) throw new Error("한글 편제표의 셀 주소 또는 병합 범위가 올바르지 않습니다.");
+          const index = offset + row;
+          rows[index] ||= [];
+          rows[index][col] = elements(cell, "p").filter((paragraph) => tableAncestor(paragraph) === element)
+            .map(paragraphText).filter(Boolean).join(" ");
+          if (rowSpan > 1 || colSpan > 1) {
+            merges.push({ s: { r: index, c: col }, e: { r: index + rowSpan - 1, c: col + colSpan - 1 } });
+          }
+        }
+        const sheetName = `한글 편제표 ${workbook.SheetNames.length + 1}`;
+        const table = workbookFromCurriculumTable(sheetName, rows, merges);
+        workbook.SheetNames.push(sheetName);
+        workbook.Sheets[sheetName] = table.Sheets[sheetName];
+        titleRows = [];
+      }
+    }
+    return workbook.SheetNames.length ? workbook : null;
+  }
+
+  function htmlCurriculumWorkbook(html, expectedAdmissionYear = 0) {
     if (typeof DOMParser !== "function") throw new Error("한글 문서의 표 구조를 읽을 수 없는 브라우저입니다.");
     const parsedDocument = new DOMParser().parseFromString(String(html || ""), "text/html");
     const rows = [];
@@ -3999,11 +4133,7 @@
       });
     }
     if (!rows.some((row) => row.some((value) => compactText(value)))) throw new Error("한글 문서에서 편제표 내용을 찾지 못했습니다.");
-    const sheet = typeof window.XLSX?.utils?.aoa_to_sheet === "function"
-      ? window.XLSX.utils.aoa_to_sheet(rows)
-      : { _matrix: rows };
-    sheet["!merges"] = merges;
-    return { SheetNames: ["한글 편제표"], Sheets: { "한글 편제표": sheet }, Props: { Title: fileName } };
+    return workbookFromCurriculumTable("한글 편제표", rows, merges);
   }
 
   async function hancomCurriculumWorkbook(file, expectedAdmissionYear = 0) {
@@ -4028,8 +4158,11 @@
       }
       const reader = new hancomParser.HwpxReader();
       await reader.loadFromArrayBuffer(hwpxBuffer);
+      if (reader.detectEncryption()) throw new hancomParser.HwpxEncryptedDocumentError();
+      const workbook = hwpxCurriculumWorkbook(reader, expectedAdmissionYear);
+      if (workbook) return workbook;
       const html = await reader.extractHtml({ renderImages: false, renderTables: true, renderStyles: false, tableHeaderFirstRow: false });
-      return htmlCurriculumWorkbook(html, file.name, expectedAdmissionYear);
+      return htmlCurriculumWorkbook(html, expectedAdmissionYear);
     } catch (error) {
       console.error("한글 편제표 분석 실패:", error);
       if (error instanceof hancomParser.HwpEncryptedError || error instanceof hancomParser.HwpxEncryptedDocumentError) {
@@ -4072,13 +4205,20 @@
   async function parseCurriculumFile(file, { admissionYear: expectedAdmissionYear = 0 } = {}) {
     if (!window.XLSX) throw new Error("엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.");
     const extension = String(file.name || "").split(".").pop().toLocaleLowerCase("en");
-    if (!["xlsx", "xls", "hwp", "hwpx"].includes(extension)) throw new Error("엑셀(.xlsx, .xls) 또는 한글(.hwp, .hwpx) 파일만 업로드할 수 있습니다.");
-    const sourceFile = curriculumFileWithAdmissionYear(file, Number(expectedAdmissionYear));
-    const workbook = ["hwp", "hwpx"].includes(extension)
-      ? await hancomCurriculumWorkbook(file, Number(expectedAdmissionYear))
-      : window.XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
-    const fullYearCurriculum = parseSchoolFullYearCurriculumWorkbook(sourceFile, workbook);
+    if (!CURRICULUM_FILE_EXTENSIONS.includes(extension)) throw new Error(`${CURRICULUM_FILE_FORMATS} 파일을 업로드해 주세요.`);
+    let workbook;
+    if (extension === "pdf") {
+      const { readCurriculumPdf } = await import("./curriculum-pdf.mjs?v=20261214-1");
+      const { rows, merges } = await readCurriculumPdf(file);
+      workbook = workbookFromCurriculumTable("PDF 편제표", rows, merges);
+    } else if (extension === "hwp" || extension === "hwpx") {
+      workbook = await hancomCurriculumWorkbook(file, Number(expectedAdmissionYear));
+    } else {
+      workbook = window.XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+    }
+    const fullYearCurriculum = parseSchoolFullYearCurriculumWorkbook(file, workbook);
     if (fullYearCurriculum) return validateParsedAdmissionYear(fullYearCurriculum, expectedAdmissionYear, file.name);
+    const sourceFile = curriculumFileWithAdmissionYear(file, Number(expectedAdmissionYear));
     const flexibleCurriculum = parseFlexibleFlatCurriculumWorkbook(sourceFile, workbook);
     if (flexibleCurriculum) return validateParsedAdmissionYear(flexibleCurriculum, expectedAdmissionYear, file.name);
     const standardMatrix = workbook.SheetNames.includes("편제표") ? sheetMatrix(workbook, "편제표") : [];
@@ -4114,7 +4254,7 @@
     const courseIndex = columnIndex(["과목명", "교과목명", "교과목"]);
     const missing = [[gradeIndex, "학년"], [typeIndex, "구분"], [optionIndex, "옵션"], [chooseIndex, "선택 수"], [courseIndex, "과목명"]].filter(([index]) => index < 0).map(([, name]) => name);
     if (missing.length) throw new Error(`필수 열을 찾을 수 없습니다: ${missing.join(", ")}`);
-    if (!UPLOAD_ADMISSION_YEARS.includes(admissionYear)) throw new Error(`편제표 시트 위쪽의 입학년도는 ${UPLOAD_ADMISSION_YEARS.join("·")}년 중 하나를 입력해 주세요.`);
+    if (!SUPPORTED_ADMISSION_YEARS.includes(admissionYear)) throw new Error(`편제표 시트 위쪽의 입학년도는 ${SUPPORTED_ADMISSION_YEARS.join("·")}년 중 하나를 입력해 주세요.`);
 
     const gradeMap = new Map([1, 2, 3].map((grade) => [grade, {
       grade,
@@ -4628,7 +4768,12 @@
     renderAdmin();
     try {
       const parsedImports = await Promise.all(fileEntries.map(({ file, admissionYear }) => parseCurriculumFile(file, { admissionYear })));
-      state.pendingCurriculum = applyPendingCurriculumIdentity(combineFreshmanCurriculumImports(files, parsedImports));
+      const pending = combineFreshmanCurriculumImports(files, parsedImports);
+      const selectedSchoolName = state.pendingCurriculumIdentity?.schoolName;
+      if (pending.schoolName && selectedSchoolName && normalizedKey(pending.schoolName) !== normalizedKey(selectedSchoolName)) {
+        throw new Error(`파일의 학교명은 ${pending.schoolName}입니다. 선택한 ${selectedSchoolName}의 편제표를 확인해 주세요.`);
+      }
+      state.pendingCurriculum = applyPendingCurriculumIdentity(pending);
       resetCurriculumDraftState({ clearIdentity: false });
       preparePendingCurriculumForEditing();
       state.curriculumSavedFingerprints = {};
@@ -5075,8 +5220,7 @@
     curricula.forEach((curriculum) => {
       if (!schoolNamePrefix(curriculum.schoolName) || !compactText(curriculum.schoolName).endsWith("고등학교")) errors.push("OO 고등학교 형식으로 작성해 주세요");
       if (!SCHOOL_REGIONS.includes(curriculum.region)) errors.push("학교 지역을 선택해 주세요.");
-      const allowedYears = curriculum.sourceFormat === "manual" ? SUPPORTED_ADMISSION_YEARS : UPLOAD_ADMISSION_YEARS;
-      if (!allowedYears.includes(Number(curriculum.admissionYear))) errors.push(`입학년도는 ${allowedYears.join("·")}년만 사용할 수 있습니다.`);
+      if (!SUPPORTED_ADMISSION_YEARS.includes(Number(curriculum.admissionYear))) errors.push(`입학년도는 ${SUPPORTED_ADMISSION_YEARS.join("·")}년만 사용할 수 있습니다.`);
       if (allCurricula.filter((entry) => Number(entry.admissionYear) === Number(curriculum.admissionYear)).length > 1) errors.push(`${curriculum.admissionYear}년 입학생 편제표가 편집 화면에 중복되어 있습니다.`);
       if (years.has(Number(curriculum.admissionYear))) errors.push("입학년도가 서로 중복됩니다.");
       years.add(Number(curriculum.admissionYear));
@@ -5381,7 +5525,7 @@
       return `<article class="curriculum-year-upload-slot ${isSelected ? "is-active" : ""}" data-upload-year-slot="${admissionYear}" ${isSelected ? "" : "hidden"}>
       <header><div><small>${admissionYear} ADMISSION</small><strong>${admissionYear}학년도 신입생</strong></div></header>
       ${isLinked ? `<div class="curriculum-upload-existing"><span>${icon("check")}</span><strong>업로드 완료</strong><button type="button" data-edit-uploaded-curriculum="${admissionYear}">${icon("pen")} 편제표 수정</button></div>` : ""}
-      <label class="school-auth-file"><span>${isLinked ? "새 파일로 교체" : "편제표 파일 선택"}</span><input type="file" accept=".xlsx,.xls,.hwp,.hwpx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/x-hwp,application/haansofthwp,application/vnd.hancom.hwpx" data-auth-curriculum-file data-upload-admission-year="${admissionYear}"><small>엑셀(.xlsx, .xls) 또는 한글(.hwp, .hwpx) 파일 1개</small><b data-upload-file-name>선택된 파일 없음</b></label>
+      <label class="school-auth-file"><span>${isLinked ? "새 파일로 교체" : "편제표 파일 선택"}</span><input type="file" accept="${CURRICULUM_FILE_EXTENSIONS.map((extension) => `.${extension}`).join(",")},application/pdf" data-auth-curriculum-file data-upload-admission-year="${admissionYear}"><small>${CURRICULUM_FILE_FORMATS} 중 파일 1개</small><b data-upload-file-name>선택된 파일 없음</b></label>
     </article>`;
     }).join("");
     const teacherUploadForm = `<form class="school-auth-form curriculum-year-upload-form" data-teacher-upload-form>
@@ -5417,10 +5561,10 @@
             <button class="upload-zone curriculum-upload-zone ${state.curriculumBusy ? "is-busy" : ""}" type="button" data-request-curriculum-upload ${state.curriculumBusy ? "disabled" : ""}>
               <span class="upload-icon">${icon("upload")}</span>
               <strong>${state.curriculumBusy ? "편제표를 처리하고 있습니다" : "신입생 편제표 업로드"}</strong>
-              <small>입학년도별 엑셀·한글 편제표를 등록합니다.</small>
+              <small>입학년도별 엑셀·한글·PDF 편제표를 등록합니다.</small>
             </button>
           </div>
-          <aside class="curriculum-format-notice" role="note"><header>${icon("warning")}<strong>업로드 전 확인하세요.</strong></header><ul><li>2025, 2026학년도 신입생 편제표를 업로드 하세요. (전학년 편제표 X)</li><li>편제표가 업로드되지 않으면 '직접 등록'으로 등록하세요.</li><li>'임시 저장' 및 불러오기 기능을 활용하세요.</li></ul></aside>
+          <aside class="curriculum-format-notice" role="note"><header>${icon("warning")}<strong>업로드 전 확인하세요.</strong></header><ul><li>${SUPPORTED_ADMISSION_YEARS.slice().reverse().join(", ")}학년도 중 한 입학년도의 신입생 3개년 편제표를 선택하세요.</li><li>PDF는 텍스트를 선택할 수 있는 표 문서를 사용하세요.</li><li>미리보기에서 학기별 과목과 선택 수를 확인한 뒤 등록하세요.</li></ul></aside>
           ${state.curriculumImportMessage ? `<p class="import-message ${state.pendingCurriculum ? "" : "is-error"}" role="status">${escapeHtml(state.curriculumImportMessage)}</p>` : ""}
           ${curriculumPreviewMarkup()}
         </section>
@@ -7943,10 +8087,10 @@
     if (event.target.matches("[data-auth-curriculum-file]")) {
       let file = event.target.files?.[0];
       const extension = String(file?.name || "").split(".").pop().toLocaleLowerCase("en");
-      if (file && !["xlsx", "xls", "hwp", "hwpx"].includes(extension)) {
+      if (file && !CURRICULUM_FILE_EXTENSIONS.includes(extension)) {
         event.target.value = "";
         file = null;
-        showCurriculumAlert("업로드 파일을 확인해 주세요", "엑셀(.xlsx, .xls) 또는 한글(.hwp, .hwpx) 파일만 업로드할 수 있습니다.", "파일 형식 안내");
+        showCurriculumAlert("업로드 파일을 확인해 주세요", `${CURRICULUM_FILE_FORMATS} 파일을 업로드해 주세요.`, "파일 형식 안내");
       }
       const slot = event.target.closest("[data-upload-year-slot]");
       const fileName = slot?.querySelector("[data-upload-file-name]");
@@ -8301,6 +8445,8 @@
     }
     const schoolYearOption = event.target.closest(".header-school-picker [data-school-connect-year]");
     if (schoolYearOption && schoolStore) {
+      const schoolId = state.schoolPickerPendingId;
+      const admissionYear = Number(schoolYearOption.dataset.schoolConnectYear);
       const yearOptions = schoolYearOption.closest("[data-school-year-options]");
       const yearButtons = [...(yearOptions?.querySelectorAll("[data-school-connect-year]") || [])];
       yearButtons.forEach((button) => { button.disabled = true; });
@@ -8308,7 +8454,7 @@
       schoolYearOption.setAttribute("aria-pressed", "true");
       try {
         await new Promise((resolve) => setTimeout(resolve, 180));
-        const result = await schoolStore.selectSchoolAdmissionYear(state.schoolPickerPendingId, Number(schoolYearOption.dataset.schoolConnectYear));
+        const result = await schoolStore.selectSchoolAdmissionYear(schoolId, admissionYear);
         syncSchoolState(result);
         syncSimulationSubjects();
         state.headerSchoolSearch = "";
@@ -8332,7 +8478,8 @@
     }
   });
 
-  document.querySelector(".header-school-picker [data-school-menu]")?.addEventListener("close", () => {
+  document.querySelector(".header-school-picker [data-school-menu]")?.addEventListener("close", (event) => {
+    if (event.currentTarget.open) return;
     document.querySelector(".header-school-picker [data-school-trigger]")?.setAttribute("aria-expanded", "false");
     state.schoolPickerPendingId = "";
     renderHeaderSchoolPicker();

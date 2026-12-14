@@ -16,3 +16,13 @@ checksum published for the official SheetJS 0.20.3 standalone build.
 
 Do not replace this executable file without updating and independently
 verifying the checksums and the `integrity` attribute in `section.html`.
+
+## Mozilla PDF.js
+
+- Version: `5.4.624` from the official [pdfjs-dist package](https://www.npmjs.com/package/pdfjs-dist/v/5.4.624)
+- License: Apache-2.0 with Adobe-licensed Korean CMaps in `cmaps/`
+- `pdf.min.mjs` SHA-256: `5f1177175790dcf5b5b0a888205f132bea690c35194e4613099d421a16423d0b`
+- `pdf.worker.min.mjs` SHA-256: `f499515a0dc93d97787d693a75218a439675719283f56812067c036dcae1f8d5`
+
+Both modules and Korean CMaps are loaded from the application origin when
+a curriculum PDF is selected.

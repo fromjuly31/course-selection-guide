@@ -6,7 +6,7 @@
   const INTERNAL_NAVIGATION_KEY = "course-guide:internal-navigation:v1";
   const LOCAL_CURRICULUM_DRAFTS_KEY = "course-guide:curriculum-drafts:v1";
   const FALLBACK_URL = "./data/schools.json";
-  const SUPPORTED_ADMISSION_YEARS = Object.freeze([2026, 2025, 2024]);
+  const SUPPORTED_ADMISSION_YEARS = Object.freeze([2027, 2026, 2025]);
   const EDUCATION_OFFICE_REGIONS = Object.freeze([
     "서울특별시", "부산광역시", "대구광역시", "인천광역시", "광주광역시", "대전광역시", "울산광역시",
     "세종특별자치시", "경기도", "강원특별자치도", "충청북도", "충청남도", "전북특별자치도", "전라남도",
@@ -701,7 +701,7 @@
     if (!client) throw new Error("Supabase가 연결되지 않았습니다.");
     if (!user || !accessRole) throw new Error("담당 교사 또는 관리자 로그인이 필요합니다.");
     const admissionYear = Number(input?.admissionYear);
-    if (!SUPPORTED_ADMISSION_YEARS.includes(admissionYear)) throw new Error("입학년도는 2024년, 2025년 또는 2026년만 등록할 수 있습니다.");
+    if (!SUPPORTED_ADMISSION_YEARS.includes(admissionYear)) throw new Error(`입학년도는 ${SUPPORTED_ADMISSION_YEARS.join("·")}년만 등록할 수 있습니다.`);
     let school = null;
     const existingSchoolId = input?.sourceFormat === "admin-edit" && accessRole === "admin" ? String(input.schoolId || "").trim() : "";
     if (existingSchoolId) {
@@ -821,6 +821,7 @@
     deleteCurriculum,
     deleteSchool,
     isConfigured: () => configured,
-    regions: [...EDUCATION_OFFICE_REGIONS]
+    regions: [...EDUCATION_OFFICE_REGIONS],
+    admissionYears: SUPPORTED_ADMISSION_YEARS
   };
 })();

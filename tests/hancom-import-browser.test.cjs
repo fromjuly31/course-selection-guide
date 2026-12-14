@@ -8,6 +8,11 @@ const { spawn } = require("node:child_process");
 const projectRoot = path.resolve(__dirname, "..");
 const edgePath = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 const mimeTypes = { ".mjs": "text/javascript", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml" };
+const curriculumFiles = {
+  xlsx: "2027학년도__교육과정편제표.xlsx",
+  hwpx: "2027학년도_양양고등학교_교육과정편제표.hwpx",
+  pdf: "2027학년도_양양고등학교_교육과정편제표.pdf"
+};
 
 function wait(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -59,6 +64,10 @@ async function main() {
       return;
     }
     if(pathname === "/__hwp_fixture" && process.env.HWP_FIXTURE) { response.end(fs.readFileSync(process.env.HWP_FIXTURE)); return; }
+    const fixtureName = curriculumFiles[pathname.split("/__curriculum_fixture/")[1]];
+    if (fixtureName && process.env.CURRICULUM_2027_FIXTURES) {
+      return response.end(fs.readFileSync(path.join(process.env.CURRICULUM_2027_FIXTURES, fixtureName)));
+    }
     const file = path.resolve(projectRoot, '.' + pathname);
     if (!file.startsWith(projectRoot + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return response.writeHead(404).end();
     response.setHeader('Content-Type', mimeTypes[path.extname(file)] || 'application/octet-stream');
@@ -113,6 +122,72 @@ async function main() {
     assert.match(mismatch,/2025/);assert.match(mismatch,/2026/);
     const invalid=await evaluate(`window.DatabaseApp.parseCurriculumFile(new File([new Uint8Array([0,1,2])],'bad.hwp'),{admissionYear:2025}).then(()=>'',error=>error.message)`);
     assert.match(invalid,/파일 내용이 HWP 또는 HWPX 형식과 맞지 않습니다/);
+    if (process.env.CURRICULUM_2027_FIXTURES) {
+      const imports = await evaluate(`(async () => {
+        window.__curriculum2027Files = {};
+        const imports = {};
+        for (const [format, name] of Object.entries(${JSON.stringify(curriculumFiles)})) {
+          const response = await fetch('/__curriculum_fixture/' + format);
+          const file = new File([await response.arrayBuffer()], name);
+          window.__curriculum2027Files[format] = file;
+          try {
+            imports[format] = (await window.DatabaseApp.parseCurriculumFile(file)).curricula[0];
+          } catch (error) {
+            throw new Error(format + ': ' + error.message);
+          }
+        }
+        return imports;
+      })()`);
+      const { hwpx, pdf } = imports;
+      const semesters = hwpx.grades.flatMap((grade) => grade.semesters);
+      assert.equal(hwpx.schoolName, "양양고등학교");
+      assert.equal(pdf.schoolName, hwpx.schoolName);
+      for (const imported of Object.values(imports)) {
+        assert.equal(imported.admissionYear, 2027);
+        assert.equal(imported.courseCount, 100);
+        assert.deepEqual(imported.grades, hwpx.grades);
+        assert.deepEqual(imported.courseMetadata, hwpx.courseMetadata);
+      }
+      assert.deepEqual(semesters.map((semester) => semester.common.length), [11, 11, 4, 4, 6, 3]);
+      assert.deepEqual(semesters.map((semester) => semester.options.map((group) => [group.choose, group.courses.length])),
+        [[], [], [[3, 10], [1, 4]], [[3, 11], [1, 4]], [[5, 21]], [[8, 21]]]);
+      for (const semester of semesters.slice(-2)) {
+        assert.ok(semester.options[0].courses.includes("역사로 탐구하는 현대 세계"));
+        assert.ok(semester.options[0].courses.includes("생태와 환경"));
+      }
+      const wrongYear = await evaluate(`window.DatabaseApp.parseCurriculumFile(window.__curriculum2027Files.xlsx,{admissionYear:2026}).then(()=>'',error=>error.message)`);
+      assert.match(wrongYear, /2027.*2026/u);
+      await evaluate(`(() => {
+        const state = window.DatabaseApp.getState();
+        window.SchoolStore.isConfigured = () => true;
+        Object.assign(state, {
+          schoolAuthDialogMode: 'teacher', schoolAuthStep: 3, pendingCurriculumAction: 'upload',
+          schoolAuthSchoolName: '양양고등학교', schoolAuthRegion: '강원특별자치도',
+          pendingCurriculumIdentity: { schoolName: '양양고등학교', region: '강원특별자치도' }
+        });
+        window.DatabaseApp.renderAdmin();
+        document.querySelector('[data-upload-year-choice="2027"]').click();
+        const input = document.querySelector('[data-upload-admission-year="2027"]');
+        const transfer = new DataTransfer();
+        transfer.items.add(window.__curriculum2027Files.pdf);
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        input.form.requestSubmit();
+      })()`);
+      await waitFor(() => evaluate('Boolean(document.querySelector("[data-curriculum-preview-overlay]") && !window.DatabaseApp.getState().curriculumBusy)'));
+      const reviewed = await evaluate('window.DatabaseApp.getState().pendingCurriculum.curricula[0]');
+      assert.equal(reviewed.schoolName, "양양고등학교");
+      assert.equal(reviewed.region, "강원특별자치도");
+      assert.equal(reviewed.courseCount, 100);
+      assert.equal(reviewed.grades.flatMap((grade) => grade.options).length, 6);
+      if (process.env.CURRICULUM_QA_OUTPUT) {
+        fs.writeFileSync(process.env.CURRICULUM_QA_OUTPUT, JSON.stringify(reviewed));
+      }
+      await evaluate(`(() => {
+        Object.assign(window.DatabaseApp.getState(), {pendingCurriculum: null, pendingCurriculumIdentity: null, curriculumImportMessage: ''});
+      })()`);
+      console.log("Yangyang 2027: the actual XLSX, HWPX and PDF files have identical courses and options.");
+    }
     // Optional real document regression; the file stays outside the repository.
     if (process.env.HWP_FIXTURE) {
       const actual=await evaluate(`(async()=>{
@@ -145,8 +220,19 @@ async function main() {
     await waitFor(()=>evaluate('Boolean(document.querySelector("[data-teacher-upload-form]"))'));
     assert.equal(await evaluate('window.__refreshCalls'),1);
     const status=await evaluate(`[...document.querySelectorAll('[data-upload-year-choice]')].map(b=>({year:Number(b.dataset.uploadYearChoice),text:b.querySelector('[data-upload-year-status]').textContent}))`);
+    assert.deepEqual(status.map(({year})=>year),[2027,2026,2025]);
     assert.equal(status.find(s=>s.year===2025).text,'업로드 완료');
     assert.equal(status.find(s=>s.year===2026).text,'업로드 전');
+    for (const width of [320, 390, 768, 1280]) {
+      await client.send("Emulation.setDeviceMetricsOverride", { width, height: 720, deviceScaleFactor: 1, mobile: false });
+      const layout = await evaluate(`(() => {
+        const dialog = document.querySelector("[data-school-auth-dialog]");
+        const cards = [...dialog.querySelectorAll("[data-upload-year-choice]")];
+        const tops = cards.map((card) => Math.round(card.getBoundingClientRect().top));
+        return { rows: new Set(tops).size, fits: dialog.scrollWidth <= dialog.clientWidth + 1 && cards.every((card) => card.scrollWidth <= card.clientWidth + 1) };
+      })()`);
+      assert.deepEqual(layout, { rows: width <= 720 ? 3 : 1, fits: true }, `${width}px upload layout`);
+    }
     await evaluate('document.querySelector("[data-upload-year-choice=\\"2025\\"]").click()');
     assert.equal(await evaluate('Boolean(document.querySelector("[data-upload-year-slot=\\"2025\\"] [data-edit-uploaded-curriculum]"))'),true);
     if (process.env.CURRICULUM_QA_SCREENSHOTS) {
