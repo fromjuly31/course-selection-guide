@@ -2350,10 +2350,10 @@
     state.simulationValidationSearch = "";
   }
 
-  function completedCourseSubjects() {
+  function completedCourseSubjects(grades = completedCurriculumGrades()) {
     const selections = simulationSelectionMap();
     const completed = [];
-    completedCurriculumGrades().forEach((grade) => {
+    grades.forEach((grade) => {
       grade.semesters.forEach((semesterData) => {
         completed.push(...semesterData.common);
         semesterData.options.forEach((option, index) => {
@@ -2786,21 +2786,19 @@
     </div>`;
   }
 
-  function simulationHistorySelectionMarkup() {
-    const historyGrades = completedCurriculumGrades();
-    const historyProgress = curriculumSelectionProgress(historyGrades);
+  function simulationHistorySelectionMarkup(historyGrades, historyProgress, nextGrade) {
     const fixedCount = historyGrades.reduce((sum, grade) => sum + grade.semesters.reduce((semesterSum, semester) => semesterSum + semester.common.length, 0), 0);
-    const nextGrade = curriculumGrades()[0]?.grade;
     return `<section class="simulation-history-stage">
       <header><div><h2>수강 완료 과목</h2><span>실제로 수강한 과목이 맞는지 확인하세요.</span></div><strong>${fixedCount}과목 자동 · ${historyProgress.selectedCount}과목 선택</strong></header>
-      <div class="grade-curriculum-list simulation-history-curriculum-list">${historyGrades.length ? historyGrades.map(gradeCurriculumMarkup).join("") : '<p class="simulation-history-empty">이 입학년도의 과거 학년 편제 데이터가 없습니다.</p>'}</div>
-      <footer><p>공통·학교 지정과목은 변경할 필요가 없으며, 선택 옵션만 본인의 이수 내역에 맞게 선택하면 됩니다.</p><button class="simulation-final-open" type="button" data-confirm-simulation-history ${historyProgress.complete ? "" : "disabled"}>다음 · ${nextGrade || 3}학년 선택 ${icon("arrow")}</button></footer>
+      <div class="grade-curriculum-list simulation-history-curriculum-list">${historyGrades.map(gradeCurriculumMarkup).join("")}</div>
+      <footer><p>공통·학교 지정과목은 변경할 필요가 없으며, 선택 옵션만 본인의 이수 내역에 맞게 선택하면 됩니다.</p><button class="simulation-final-open" type="button" data-confirm-simulation-history ${historyProgress.complete ? "" : "disabled"}>다음 · ${nextGrade}학년 선택 ${icon("arrow")}</button></footer>
     </section>`;
   }
 
-  function simulationGradeProgressMarkup(progress) {
-    const historyComplete = curriculumSelectionProgress(completedCurriculumGrades()).complete;
-    const allSelectionsComplete = historyComplete && progress.complete;
+  function simulationGradeProgressMarkup(progress, historyProgress, completedCount) {
+    const hasHistory = historyProgress.gradeProgress.length > 0;
+    const allSelectionsComplete = historyProgress.complete && progress.complete;
+    const historyItem = hasHistory ? `<li class="is-history ${state.simulationHistoryOpen ? "is-active" : "is-complete"}"><button type="button" data-open-simulation-history aria-current="${state.simulationHistoryOpen ? "step" : "false"}"><span>${state.simulationHistoryOpen ? "01" : icon("check")}</span><strong>수강 완료 과목</strong><small>${completedCount}과목</small></button></li>` : "";
     const gradeItems = progress.gradeProgress.map((gradeProgress) => {
       const accessible = allSelectionsComplete || gradeProgress.grade <= state.simulationMaxGradeStep || state.simulationResultUnlocked;
       const active = !state.simulationHistoryOpen && !state.simulationResultOpen && state.simulationGradeStep === gradeProgress.grade;
@@ -2811,7 +2809,8 @@
     const resultActive = state.simulationResultOpen;
     const resultAvailable = allSelectionsComplete;
     const resultCompleted = progress.complete && state.simulationResultUnlocked;
-    return `<ol class="simulation-grade-progress" data-simulation-stage-start tabindex="-1" aria-label="학년별 과목 선택 진행 단계"><li class="is-history ${state.simulationHistoryOpen ? "is-active" : "is-complete"}"><button type="button" data-open-simulation-history aria-current="${state.simulationHistoryOpen ? "step" : "false"}"><span>${state.simulationHistoryOpen ? "01" : icon("check")}</span><strong>수강 완료 과목</strong><small>${completedCourseSubjects().length}과목</small></button></li>${gradeItems}<li class="is-result ${resultActive ? "is-active" : ""} ${resultCompleted ? "is-complete" : ""}"><button type="button" data-show-simulation-result ${resultAvailable ? "" : "disabled"} aria-current="${resultActive ? "step" : "false"}"><span>${resultCompleted ? icon("check") : String(progress.gradeProgress.length + 2).padStart(2, "0")}</span><strong>최종 결과</strong><small>${resultAvailable ? "확인 가능" : "선택 중"}</small></button></li></ol>`;
+    const resultStep = progress.gradeProgress.length + (hasHistory ? 2 : 1);
+    return `<ol class="simulation-grade-progress" data-simulation-stage-start tabindex="-1" aria-label="학년별 과목 선택 진행 단계">${historyItem}${gradeItems}<li class="is-result ${resultActive ? "is-active" : ""} ${resultCompleted ? "is-complete" : ""}"><button type="button" data-show-simulation-result ${resultAvailable ? "" : "disabled"} aria-current="${resultActive ? "step" : "false"}"><span>${resultCompleted ? icon("check") : String(resultStep).padStart(2, "0")}</span><strong>최종 결과</strong><small>${resultAvailable ? "확인 가능" : "선택 중"}</small></button></li></ol>`;
   }
 
   function focusSimulationStageStart() {
@@ -2830,7 +2829,7 @@
       state.simulationHistoryOpen = true;
       root.innerHTML = `
         ${renderNotices()}
-        ${pageHead("모의 수강신청", "학교와 입학년도를 선택한 뒤, 수강 완료 과목부터 앞으로 선택할 과목까지 차례로 구성합니다.", 0, "연동 옵션")}
+        ${pageHead("모의 수강신청", "학교와 입학년도를 선택한 뒤 학년별 수강 과목을 확인하고 선택합니다.", 0, "연동 옵션")}
         <div class="empty-state school-required-state"><span class="empty-icon">${icon("school")}</span><h2>${state.selectedSchool ? schoolAdmissionYears(state.selectedSchool).length ? "입학년도를 선택해 주세요." : "이 학교에 공개된 편제표가 없습니다." : "먼저 학교를 선택해 주세요."}</h2><p>${state.selectedSchool ? schoolAdmissionYears(state.selectedSchool).length ? "학교에 등록된 입학년도 중 하나를 선택하면 해당 학생의 편제표가 연동됩니다." : "학교 담당자가 데이터 연동 탭에서 편제표를 업로드하면 모의 수강신청이 활성화됩니다." : "아래의 버튼을 누르면 연동된 학교 목록을 확인할 수 있습니다."}</p>${simulationSchoolPickerMarkup()}</div>`;
       return;
     }
@@ -2841,18 +2840,23 @@
       return;
     }
     const progress = curriculumSelectionProgress(grades);
+    const historyGrades = completedCurriculumGrades();
+    const hasHistory = historyGrades.length > 0;
+    const historyProgress = curriculumSelectionProgress(historyGrades);
     const commonCount = grades.reduce((sum, grade) => sum + grade.semesters.reduce((semesterSum, semester) => semesterSum + semester.common.length, 0), 0);
-    const completedCount = completedCourseSubjects().length;
+    const completedCount = completedCourseSubjects(historyGrades).length;
     const firstGrade = grades[0].grade;
     const lastGrade = grades.at(-1).grade;
+
+    if (!hasHistory) state.simulationHistoryOpen = false;
 
     if (state.simulationHistoryOpen) {
       state.simulationResultOpen = false;
       root.innerHTML = `
         ${renderNotices()}
         ${pageHead("모의 수강신청", `${state.selectedSchool.name} ${state.curriculum.admissionYear || ""}년 입학생 · 먼저 실제로 수강한 과목을 확인합니다.`, completedCount, "수강 완료 과목")}
-        ${simulationGradeProgressMarkup(progress)}
-        ${simulationHistorySelectionMarkup()}`;
+        ${simulationGradeProgressMarkup(progress, historyProgress, completedCount)}
+        ${simulationHistorySelectionMarkup(historyGrades, historyProgress, firstGrade)}`;
       return;
     }
 
@@ -2866,10 +2870,11 @@
         state.simulationValidationPickerOpen = false;
       }
       const validationActive = Boolean(state.simulationValidationDepartmentId);
+      const summary = hasHistory ? "수강 완료 과목과 앞으로 들을 과목을 확인합니다." : "앞으로 들을 과목을 확인합니다.";
       root.innerHTML = `
         ${renderNotices()}
-        ${pageHead("최종 수강 과목", `${state.selectedSchool.name} ${state.curriculum.admissionYear || ""}년 입학생의 수강 완료 과목과 미래 수강 과목을 확인합니다.`, completedCount + commonCount + progress.selectedCount, "전체 과목")}
-        ${simulationGradeProgressMarkup(progress)}
+        ${pageHead("최종 수강 과목", `${state.selectedSchool.name} ${state.curriculum.admissionYear || ""}년 입학생의 ${summary}`, completedCount + commonCount + progress.selectedCount, "전체 과목")}
+        ${simulationGradeProgressMarkup(progress, historyProgress, completedCount)}
         <div class="simulation-final-actions"><button class="recommend-secondary-action" type="button" data-edit-simulation>${icon("arrow")} 과목 선택 수정</button>${printActionMarkup("simulation")}</div>
         ${simulationFinalContentMarkup()}
         <div class="simulation-final-bottom-actions"><button class="simulation-validation-action ${validationActive ? "is-active" : ""}" type="button" data-toggle-simulation-validation aria-expanded="${state.simulationValidationPickerOpen || validationActive}" aria-controls="${validationActive ? "simulation-validation-results" : "simulation-validation-picker"}">${icon(validationActive ? "close" : "search")} ${validationActive ? "학과 검증 해제" : "학과 검증"}</button><button class="simulation-complete-action" type="button" data-complete-simulation>완료 ${icon("check")}</button></div>
@@ -2881,11 +2886,15 @@
     const activeGrade = grades.find((grade) => grade.grade === state.simulationGradeStep) || grades[0];
     const activeProgress = progress.gradeProgress.find((grade) => grade.grade === activeGrade.grade);
     const semesterStatus = activeProgress.semesterProgress.map((semester) => `${semester.semester}학기 ${semester.optionCount ? `${semester.completedOptions}/${semester.optionCount}` : "확인"}`).join(" · ");
+    const backLabel = activeGrade.grade === firstGrade ? "수강 완료 과목" : "이전 학년";
+    const backButton = hasHistory || activeGrade.grade > firstGrade
+      ? `<button class="simulation-grade-back" type="button" data-simulation-prev-grade>${icon("arrow")} ${backLabel}</button>`
+      : "";
 
     root.innerHTML = `
       ${renderNotices()}
       ${pageHead("모의 수강신청", `${state.selectedSchool.name} ${state.curriculum.admissionYear || ""}년 입학생 편제표에서 앞으로 들을 과목을 선택합니다.`, progress.selectedCount, "미래 선택")}
-      ${simulationGradeProgressMarkup(progress)}
+      ${simulationGradeProgressMarkup(progress, historyProgress, completedCount)}
       <section class="simulation-overview">
         <div><p class="section-kicker">GRADE ${String(activeGrade.grade).padStart(2, "0")} · SCHOOL CURRICULUM</p><h2>${activeGrade.grade}학년 과목 확인</h2><span>${escapeHtml(state.selectedSchool.name)} · ${escapeHtml(state.curriculum.admissionYear || "-")}학년도 입학생 · ${semesterStatus}</span></div>
         <button class="text-action" type="button" data-clear-school-simulation ${progress.selectedCount + completedCount ? "" : "disabled"}>선택 초기화</button>
@@ -2894,7 +2903,7 @@
       <section class="simulation-selection-summary ${activeProgress.complete ? "is-complete" : ""}">
         <span>${icon("checklist")}</span>
         <div><small>${activeGrade.grade}학년 선택 현황</small><h2>${activeProgress.optionCount ? `${activeProgress.optionCount}개 옵션 중 ${activeProgress.completedOptions}개 완료` : "선택 옵션 없음 · 공통 과목 확인 완료"}</h2><p>${activeProgress.optionCount ? `필수 선택 ${activeProgress.selectedChoices}/${activeProgress.requiredChoices} · ${semesterStatus}` : "공통 과목만 확인하면 다음 학년으로 이동할 수 있습니다."}</p></div>
-        <div class="simulation-grade-actions"><button class="simulation-grade-back" type="button" data-simulation-prev-grade>${icon("arrow")} ${activeGrade.grade === firstGrade ? "수강 완료 과목" : "이전 학년"}</button>${activeGrade.grade < lastGrade ? `<button class="simulation-final-open" type="button" data-simulation-next-grade ${activeProgress.complete ? "" : "disabled"}>다음 · ${grades.find((grade) => grade.grade > activeGrade.grade)?.grade || lastGrade}학년 ${icon("arrow")}</button>` : `<button class="simulation-final-open" type="button" data-show-simulation-result ${progress.complete ? "" : "disabled"}>최종 수강표 확인 ${icon("arrow")}</button>`}</div>
+        <div class="simulation-grade-actions">${backButton}${activeGrade.grade < lastGrade ? `<button class="simulation-final-open" type="button" data-simulation-next-grade ${activeProgress.complete ? "" : "disabled"}>다음 · ${grades.find((grade) => grade.grade > activeGrade.grade)?.grade || lastGrade}학년 ${icon("arrow")}</button>` : `<button class="simulation-final-open" type="button" data-show-simulation-result ${progress.complete ? "" : "disabled"}>최종 수강표 확인 ${icon("arrow")}</button>`}</div>
       </section>`;
   }
 

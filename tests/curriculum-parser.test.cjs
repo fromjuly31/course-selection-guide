@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { mock } = require("node:test");
 
 function elementStub() {
   const classes = new Set();
@@ -289,7 +290,7 @@ async function main() {
   assert.match(appSource, /const recommendCourse = event\.target\.closest\("\[data-recommend-course\]"\)/);
   assert.match(appSource, /const guideDataReady = Promise\.all\(\[loadDatabase\(\), loadDepartmentDatabase\(\)\]\)/);
   assert.match(appSource, /await Promise\.all\(\[schoolDataReady, guideDataReady\]\)/);
-  assert.match(appSource, /const allSelectionsComplete = historyComplete && progress\.complete/);
+  assert.match(appSource, /const allSelectionsComplete = historyProgress\.complete && progress\.complete/);
   assert.match(appSource, /const accessible = allSelectionsComplete \|\| gradeProgress\.grade <= state\.simulationMaxGradeStep \|\| state\.simulationResultUnlocked/);
   assert.match(appSource, /state\.simulationMaxGradeStep = Math\.max\(firstGrade, state\.simulationMaxGradeStep\)/);
   assert.match(appSource, /state\.simulationResultUnlocked = true;\s*state\.simulationHistoryOpen = false;\s*state\.simulationResultOpen = true/);
@@ -412,7 +413,7 @@ async function main() {
   assert.match(sectionHtml, /school-data\.js\?v=20261214-1/);
   assert.match(sectionHtml, /app-data\.js\?v=20261122-3/);
   assert.match(sectionHtml, /app\.css\?v=20261214-1/);
-  assert.match(sectionHtml, /app\.js\?v=20261214-1/);
+  assert.match(sectionHtml, /app\.js\?v=20261214-2/);
   assert.match(sectionHtml, /chatbot\.js\?v=20260907-3/);
   assert.match(sectionHtml, /data-nav-href="section\.html\?tab=recommend&amp;v=20260905-3"/);
   assert.doesNotMatch(sectionHtml, /DATA IMPORT NOTICE/);
@@ -1262,6 +1263,30 @@ async function main() {
   assert.equal(state.curriculum, null);
   assert.equal(state.simulationResultOpen, false);
   assert.match(root.innerHTML, /학교 선택 열기/);
+
+  mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 14) });
+  try {
+    state.selectedSchool = { id: "test-school", name: "테스트고등학교", region: "강원특별자치도" };
+    state.selectedAdmissionYear = 2027;
+    state.curriculum = singleYearResult.curricula[0];
+    window.DatabaseApp.renderSimulation();
+    assert.match(root.innerHTML, /<h2>1학년 과목 확인<\/h2>/);
+    assert.match(root.innerHTML, /data-simulation-grade="1"\s+aria-current="step"><span>01<\/span>/);
+    assert.match(root.innerHTML, /공통국어1/);
+    assert.doesNotMatch(root.innerHTML, /data-open-simulation-history|data-simulation-prev-grade|simulation-history-stage/);
+    assert.match(root.innerHTML, /data-show-simulation-result[^>]*><span>04<\/span>/);
+
+    await root.dispatchTestEvent("click", {
+      target: { closest(selector) { return selector === "[data-simulation-next-grade]" ? this : null; } }
+    });
+    assert.match(root.innerHTML, /<h2>2학년 과목 확인<\/h2>/);
+    await root.dispatchTestEvent("click", {
+      target: { closest(selector) { return selector === "[data-simulation-prev-grade]" ? this : null; } }
+    });
+    assert.match(root.innerHTML, /<h2>1학년 과목 확인<\/h2>/);
+  } finally {
+    mock.timers.reset();
+  }
 
   console.log("curriculum parser tests passed");
 }
